@@ -2,7 +2,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MapPin, Radio, SlidersHorizontal, AlertCircle, ChevronDown } from "lucide-react";
-import type { PuntoMapa } from "@/components/MapaInteractivo";
+import type { PuntoMapa, VistaManzanas } from "@/components/MapaInteractivo";
+import type { Polygon } from "geojson";
 import { calcularAvance, COLOR_ALCANZADA, COLOR_SIN_PREDICAR } from "@/lib/mapa/avance";
 import { CAPAS_INICIALES, COLOR_CAPA, enZonas, filtrarPorSituacion, rangoDe, zonasFiltradas, type Capas, type PeriodoMapa, type Situacion } from "@/lib/mapa/capas";
 import { DIAS } from "@/lib/culto/validar";
@@ -16,10 +17,10 @@ const MapaInteractivo = dynamic(() => import("@/components/MapaInteractivo"), {
   ssr: false, loading: () => <div className="mapa mapa-grande tarjeta">Cargando mapa...</div>,
 });
 
-type Culto = { id: string; zona_id: string; fecha: string; dia_semana: number; direccion: string; lat: number; lon: number; hermanos: number; amigos: number; ninos: number; hubo_enfermos: boolean };
-type Persona = { id: string; tipo: "amigo"; zona_id: string; nombre: string; edad: number | null; lat: number; lon: number; enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean };
+type Culto = { id: string; zona_id: string; fecha: string; dia_semana: number; direccion: string; lat: number; lon: number; hermanos: number; amigos: number; ninos: number; hubo_enfermos: boolean; casa: Polygon | null };
+type Persona = { id: string; tipo: "amigo"; zona_id: string; nombre: string; edad: number | null; lat: number; lon: number; enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean; casa: Polygon | null };
 type Miembro = { edad: number | null; enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean };
-type HogarFila = { id: string; zona_id: string; familia: string; direccion: string; lat: number; lon: number; pide_oracion: boolean; personas: Miembro[] };
+type HogarFila = { id: string; zona_id: string; familia: string; direccion: string; lat: number; lon: number; pide_oracion: boolean; personas: Miembro[]; casa: Polygon | null };
 // Un hogar cuenta como enfermo, con oración o con entrega si alguno de sus integrantes lo está.
 type Hogar = Omit<HogarFila, "personas"> & { integrantes: number; enfermo: boolean; entrego_vida: boolean };
 const aHogar = ({ personas, ...h }: HogarFila): Hogar => ({
@@ -47,6 +48,7 @@ export default function PaginaMapa() {
   const [error, setError] = useState(false);
   const [aviso, setAviso] = useState("");
   const [panelAbierto, setPanelAbierto] = useState(false);
+  const [vista, setVista] = useState<VistaManzanas>("avance");
 
   const rango = useMemo(() => rangoDe(periodo, new Date(), desde, hasta), [periodo, desde, hasta]);
 
@@ -65,10 +67,10 @@ export default function PaginaMapa() {
     // RLS deja a cada persona ver solo los registros de su alcance.
     const [e, c, p, h] = await Promise.all([
       db.rpc("estado_manzanas", { p_desde: rango.desde, p_hasta: rango.hasta }),
-      db.from("cultos").select("id,zona_id,fecha,dia_semana,direccion,lat,lon,hermanos,amigos,ninos,hubo_enfermos").gte("fecha", rango.desde).lte("fecha", rango.hasta),
-      db.from("personas").select("id,tipo,zona_id,nombre,edad,lat,lon,enfermo,pide_oracion,entrego_vida").eq("tipo", "amigo").not("lat", "is", null)
+      db.from("cultos").select("id,zona_id,fecha,dia_semana,direccion,lat,lon,casa,hermanos,amigos,ninos,hubo_enfermos").gte("fecha", rango.desde).lte("fecha", rango.hasta),
+      db.from("personas").select("id,tipo,zona_id,nombre,edad,lat,lon,casa,enfermo,pide_oracion,entrego_vida").eq("tipo", "amigo").not("lat", "is", null)
         .gte("creado_en", rango.desde).lte("creado_en", `${rango.hasta}T23:59:59`),
-      db.from("hogares").select("id,zona_id,familia,direccion,lat,lon,pide_oracion,personas(edad,enfermo,pide_oracion,entrego_vida)").not("lat", "is", null)
+      db.from("hogares").select("id,zona_id,familia,direccion,lat,lon,casa,pide_oracion,personas(edad,enfermo,pide_oracion,entrego_vida)").not("lat", "is", null)
         .gte("creado_en", rango.desde).lte("creado_en", `${rango.hasta}T23:59:59`),
     ]);
     setError(!!(e.error || c.error || p.error || h.error));
@@ -103,17 +105,17 @@ export default function PaginaMapa() {
   const avance = calcularAvance(manzanasVisibles, estados);
 
   const puntosCultos: PuntoMapa[] = useMemo(() => filtrado.cultos.map((c) => ({
-    id: c.id, lat: c.lat, lon: c.lon,
+    id: c.id, lat: c.lat, lon: c.lon, casa: c.casa,
     ventana: `<b>Culto · ${escaparHtml(c.direccion)}</b><br>${DIAS[c.dia_semana]} ${c.fecha} · ${escaparHtml(nombreZona(c.zona_id))}<br>Hermanos ${c.hermanos} · Amigos ${c.amigos} · Niños ${c.ninos}${c.hubo_enfermos ? "<br>Hubo enfermos" : ""}<br><a href="/cultos/${c.id}">Ver detalle</a>`,
   })), [filtrado.cultos, nombreZona]);
   const situaciones = (p: { enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean }) =>
     [p.enfermo && "Enfermo", p.pide_oracion && "Pide oración", p.entrego_vida && "Se entregó a Cristo"].filter(Boolean).join(" · ") || "Sin novedades";
   const puntosVis: PuntoMapa[] = useMemo(() => hogaresVisibles.map((h) => ({
-    id: h.id, lat: h.lat, lon: h.lon,
-    ventana: `<b>VIS · ${escaparHtml(h.familia)}</b> · ${h.integrantes} integrantes<br>${escaparHtml(h.direccion)}<br>${escaparHtml(nombreZona(h.zona_id))}<br>${situaciones(h)}<br><a href="/vis/${h.id}">Ver hogar</a>`,
+    id: h.id, lat: h.lat, lon: h.lon, casa: h.casa,
+    ventana: `<b>BIS · ${escaparHtml(h.familia)}</b> · ${h.integrantes} integrantes<br>${escaparHtml(h.direccion)}<br>${escaparHtml(nombreZona(h.zona_id))}<br>${situaciones(h)}<br><a href="/bis/${h.id}">Ver hogar</a>`,
   })), [hogaresVisibles, nombreZona]);
   const puntosAmigos: PuntoMapa[] = useMemo(() => filtrado.personas.map((p) => ({
-    id: p.id, lat: p.lat, lon: p.lon,
+    id: p.id, lat: p.lat, lon: p.lon, casa: p.casa,
     ventana: `<b>Amigo · ${escaparHtml(p.nombre)}</b>${p.edad !== null ? ` · ${p.edad} años` : ""}<br>${escaparHtml(nombreZona(p.zona_id))}<br>${situaciones(p)}<br><a href="/amigos/${p.id}">Ver ficha</a>`,
   })), [filtrado.personas, nombreZona]);
   const ventanaManzana = useCallback((m: Manzana, e: EstadoManzana | undefined) =>
@@ -146,7 +148,7 @@ export default function PaginaMapa() {
               <h3 className="mapa-titulo">Capas</h3>
               {capa("manzanas", "Manzanas", COLOR_SIN_PREDICAR, manzanasVisibles.filter((m) => m.activa).length)}
               {capa("cultos", "Casas con culto", COLOR_CAPA.cultos, filtrado.cultos.length)}
-              {capa("vis", "Hogares VIS", COLOR_CAPA.vis, puntosVis.length)}
+              {capa("vis", "Hogares BIS", COLOR_CAPA.vis, puntosVis.length)}
               {capa("amigos", "Amigos", COLOR_CAPA.amigos, puntosAmigos.length)}
               {capa("bordes", "Bordes de sectores y zonas", null)}
             </div>
@@ -184,7 +186,7 @@ export default function PaginaMapa() {
               <div className="mapa-kpis">
                 <div><b>{avance.porcentaje}%</b><span>Avance manzanas</span></div>
                 <div><b>{filtrado.cultos.length}</b><span>Cultos</span></div>
-                <div><b>{hogaresVisibles.length}</b><span>Hogares VIS</span></div>
+                <div><b>{hogaresVisibles.length}</b><span>Hogares BIS</span></div>
                 <div><b>{filtrado.personas.length}</b><span>Amigos</span></div>
               </div>
             </div>
@@ -193,16 +195,30 @@ export default function PaginaMapa() {
         <div className="mapa-lienzo">
           {aviso && <div className="mapa-aviso" role="status">{aviso}</div>}
           <MapaInteractivo zonas={visibles} sectores={sector || zona ? [] : sectores} manzanas={manzanas} estados={estados}
-            cultos={puntosCultos} vis={puntosVis} amigos={puntosAmigos} capas={capas} ventanaManzana={ventanaManzana} />
+            cultos={puntosCultos} vis={puntosVis} amigos={puntosAmigos} capas={capas} vista={vista} ventanaManzana={ventanaManzana} />
         </div>
       </div>
 
+      <div className="fila" style={{ justifyContent: "space-between" }}>
+        <div className="vista-mapa" role="group" aria-label="Color de las manzanas">
+          <button type="button" aria-pressed={vista === "avance"} onClick={() => setVista("avance")}>Avance</button>
+          <button type="button" aria-pressed={vista === "zona"} onClick={() => setVista("zona")}>Por zona</button>
+        </div>
+        <span className="tenue">Acérquese para ver las casas; arriba a la derecha puede cambiar a vista satelital.</span>
+      </div>
+      {vista === "zona" && (
+        <div className="leyenda-zonas">
+          {visibles.map((z) => (
+            <span key={z.id}><i style={{ background: z.color_borde }} />{z.nombre}<b>{manzanas.filter((m) => m.activa && m.zona_id === z.id).length} manzanas</b></span>
+          ))}
+        </div>
+      )}
       <div className="leyenda">
-        <span><i style={{ background: COLOR_ALCANZADA }} />Manzana alcanzada</span>
-        <span><i style={{ background: COLOR_SIN_PREDICAR }} />Sin predicar</span>
-        <span><i style={{ background: COLOR_CAPA.cultos, borderRadius: "50%" }} />Culto</span>
-        <span><i style={{ background: COLOR_CAPA.vis, borderRadius: "50%" }} />Hogar VIS</span>
-        <span><i style={{ background: COLOR_CAPA.amigos, borderRadius: "50%" }} />Amigo</span>
+        {vista === "avance" && <><span><i style={{ background: COLOR_ALCANZADA }} />Manzana alcanzada</span>
+        <span><i style={{ background: COLOR_SIN_PREDICAR }} />Sin predicar</span></>}
+        <span><i style={{ background: COLOR_CAPA.cultos }} />Casa con culto</span>
+        <span><i style={{ background: COLOR_CAPA.vis }} />Hogar BIS</span>
+        <span><i style={{ background: COLOR_CAPA.amigos }} />Casa de amigo</span>
       </div>
 
       <h2>Avance de manzanas por zona</h2>

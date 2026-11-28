@@ -18,7 +18,7 @@ function Contenido() {
         <h1><Users size={28} /><span>Registrar hogar visitado</span></h1>
         <p className="tenue">Anote la familia completa: adultos, jóvenes y niños que viven en la casa.</p>
       </div>
-      <FormularioHogar cultoId={culto} alGuardar={(id) => router.push(`/vis/${id}`)} />
+      <FormularioHogar cultoId={culto} alGuardar={(id) => router.push(`/bis/${id}`)} />
     </div>
   );
 }

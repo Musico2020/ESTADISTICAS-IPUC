@@ -596,7 +596,7 @@ td.numero { font-weight: 700; }
 .vacio-icono { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--marca-fondo); color: var(--marca); margin-bottom: 6px; }
 .vacio .boton { margin-top: 10px; }
 
-/* Integrante de un hogar dentro del formulario de VIS */
+/* Integrante de un hogar dentro del formulario de BIS */
 .integrante { border: 1.5px solid var(--linea); border-radius: var(--radio-md); padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--superficie-tenue); }
 .integrante legend { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-weight: 800; }
 .integrante legend .paso-numero { width: 24px; height: 24px; font-size: 0.75rem; }
@@ -610,3 +610,20 @@ td.numero { font-weight: 700; }
 .linea-tiempo li { position: relative; padding: 4px 0 12px 18px; display: flex; flex-direction: column; }
 .linea-tiempo li::before { content: ""; position: absolute; left: -7px; top: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--marca); border: 2px solid var(--superficie); }
 .linea-tiempo span { color: var(--texto-secundario); font-size: 0.88rem; }
+
+/* Mapas: al acercarse se ven las casas y se esconden los puntos de referencia. */
+.mapa-cerca .punto-lejano { display: none; }
+.leaflet-control-layers { border-radius: 12px !important; border: 1px solid var(--linea) !important; box-shadow: var(--sombra-md) !important; font: inherit; }
+.leaflet-control-layers-expanded { padding: 8px 12px; }
+.vista-mapa { display: inline-flex; background: var(--superficie-tenue); border: 1px solid var(--linea); border-radius: 12px; padding: 3px; }
+.vista-mapa button { border: 0; background: none; font: inherit; font-weight: 700; font-size: 0.86rem; color: var(--tenue); padding: 7px 14px; border-radius: 9px; cursor: pointer; }
+.vista-mapa button[aria-pressed="true"] { background: var(--superficie); color: var(--texto); box-shadow: var(--sombra-sm); }
+.leyenda-zonas { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+.leyenda-zonas span, .leyenda-zonas b { white-space: nowrap; }
+.leyenda-zonas span { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; background: var(--superficie); border: 1px solid var(--linea); border-radius: 10px; padding: 8px 10px; }
+.leyenda-zonas i { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+.leyenda-zonas b { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Ficha del niño dentro del integrante del hogar */
+.ficha-nino { border: 1.5px dashed color-mix(in srgb, var(--c-vis) 45%, transparent); background: color-mix(in srgb, var(--c-vis) 6%, var(--superficie)); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ficha-nino-titulo { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 0.86rem; color: var(--c-vis); }

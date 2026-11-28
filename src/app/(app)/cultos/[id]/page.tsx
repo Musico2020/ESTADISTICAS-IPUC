@@ -1,4 +1,5 @@
 "use client";
+import type { Polygon } from "geojson";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -81,7 +82,7 @@ export default function DetalleCulto() {
   return (
     <div className="pila">
       <h1><Home size={28} style={{ color: "var(--marca)" }} /><span>Culto del {DIAS[c.dia_semana].toLowerCase()} {c.fecha}</span></h1>
-      <MapaPuntosDinamico zonas={soloZona} marcador={marcador} />
+      <MapaPuntosDinamico zonas={soloZona} marcador={marcador} casa={(c as { casa?: Polygon | null }).casa} />
       <div className="tarjeta tabla-envoltura">
         <table><tbody>{filas.map(([e, v]) => <tr key={e}><th scope="row">{e}</th><td>{v}</td></tr>)}</tbody></table>
       </div>
@@ -90,7 +91,7 @@ export default function DetalleCulto() {
         {puedeCorregir(perfil, zona, c.creado_por) && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
         {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
         <Link href={`/amigos/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="amigos">Registrar amigo de este culto</Link>
-        <Link href={`/vis/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="vis">Registrar hogar de este culto</Link>
+        <Link href={`/bis/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="vis">Registrar hogar de este culto</Link>
         <Link href="/cultos" className="boton secundario">Volver a cultos</Link>
       </div>
     </div>

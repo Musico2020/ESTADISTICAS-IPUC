@@ -1,4 +1,5 @@
 "use client";
+import type { Polygon } from "geojson";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -103,7 +104,7 @@ export default function DetallePersona() {
   return (
     <div className="pila">
       <h1><User size={28} /><span>{p.nombre}</span></h1>
-      {marcador && <MapaPuntosDinamico zonas={soloZona} marcador={marcador} />}
+      {marcador && <MapaPuntosDinamico zonas={soloZona} marcador={marcador} casa={(p as { casa?: Polygon | null }).casa} />}
       <div className="tarjeta tabla-envoltura">
         <table><tbody>{filas.map(([e, v]) => <tr key={e}><th scope="row">{e}</th><td>{v}</td></tr>)}</tbody></table>
       </div>

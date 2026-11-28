@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Crosshair, Save, AlertCircle, Phone, Layers, CheckCircle2, UserPlus, Trash2, ShieldCheck, Users, Home } from "lucide-react";
+import { Crosshair, Save, AlertCircle, Phone, Layers, CheckCircle2, UserPlus, Trash2, ShieldCheck, Users, Home, Baby } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import { TEXTO_FUENTE, useCasa } from "@/lib/mapa/casa";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Paso, SiNo } from "@/components/ui/Controles";
 import { useGps } from "@/lib/gps";
@@ -40,6 +41,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
 
   const permitidas = useMemo(() => zonasPermitidas(perfil, zonas), [perfil, zonas]);
   const marcador = useMemo(() => (d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : null), [d.lat, d.lon]);
+  const casa = useCasa(marcador);
   const nombreZona = zonas.find((z) => z.id === d.zona_id)?.nombre;
   const menores = d.integrantes.filter(esMenor).length;
 
@@ -112,7 +114,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
             <input name="direccion" placeholder="Ej: Calle 17 # 20-15" value={d.direccion} onChange={(e) => poner("direccion", e.target.value)} />
           </Campo>
           <div className="ubicacion">
-            <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} alElegir={(lat, lon) => ubicar(lat, lon)} />
+            <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} casa={casa?.geometria} alElegir={(lat, lon) => ubicar(lat, lon)} />
             <div className="pila" style={{ gap: 10 }}>
               <button type="button" className="boton" onClick={() => gps.pedir((p) => ubicar(p.lat, p.lon, p.precision ?? null))} disabled={gps.buscando}>
                 <Crosshair size={18} /><span>{gps.buscando ? "Buscando ubicación..." : "Usar mi ubicación"}</span>
@@ -121,6 +123,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
               <p className={marcador ? "exito-box" : "tenue"} style={{ fontSize: "0.85rem" }}>
                 {marcador ? <><CheckCircle2 size={16} /><span>Ubicación: {marcador.lat.toFixed(6)}, {marcador.lon.toFixed(6)}</span></> : "Sin ubicación. Puede tocar el mapa para marcar la casa."}
               </p>
+              {casa && <p className="tenue" style={{ fontSize: "0.82rem" }}><Home size={14} style={{ verticalAlign: -2 }} /> {TEXTO_FUENTE[casa.fuente]}</p>}
             </div>
           </div>
         </section>
@@ -162,6 +165,27 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
                 <Campo etiqueta="Petición de oración" error={errorDe(n, "peticion")}>
                   <input name={`integrante-${n}-peticion`} value={i.peticion} onChange={(e) => ponerIntegrante(n, "peticion", e.target.value)} />
                 </Campo>
+              )}
+              {esMenor(i) && (
+                <div className="ficha-nino">
+                  <p className="ficha-nino-titulo"><Baby size={16} /> Ficha del niño (BIS niños)</p>
+                  <div className="rejilla-campos">
+                    <Campo etiqueta="Colegio (opcional)">
+                      <input name={`integrante-${n}-colegio`} value={i.colegio} onChange={(e) => ponerIntegrante(n, "colegio", e.target.value)} />
+                    </Campo>
+                    <Campo etiqueta="Grado (opcional)">
+                      <input name={`integrante-${n}-grado`} placeholder="Ej: 3°" value={i.grado} onChange={(e) => ponerIntegrante(n, "grado", e.target.value)} />
+                    </Campo>
+                    <Campo etiqueta="Talla de ropa (opcional)">
+                      <input name={`integrante-${n}-talla`} placeholder="Ej: 10" value={i.talla} onChange={(e) => ponerIntegrante(n, "talla", e.target.value)} />
+                    </Campo>
+                    <div className="campo"><span>¿Va a la escuela dominical?</span>
+                      <SiNo etiqueta={`Integrante ${n + 1} escuela dominical`} valor={i.escuela_dominical} alCambiar={(v) => ponerIntegrante(n, "escuela_dominical", v)} /></div>
+                  </div>
+                  <Campo etiqueta="Salud o necesidades especiales (opcional)">
+                    <input name={`integrante-${n}-salud`} placeholder="Ej: asma, necesita lentes, discapacidad" value={i.salud} onChange={(e) => ponerIntegrante(n, "salud", e.target.value)} />
+                  </Campo>
+                </div>
               )}
               {d.integrantes.length > 1 && (
                 <button type="button" className="boton peligro" style={{ alignSelf: "flex-start" }} onClick={() => quitar(n)}><Trash2 size={16} /><span>Quitar integrante</span></button>

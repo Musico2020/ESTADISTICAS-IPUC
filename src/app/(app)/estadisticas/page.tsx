@@ -67,7 +67,7 @@ export default function PaginaEstadisticas() {
           <span>Estadísticas</span>
         </h1>
         <p className="tenue">
-          Cobertura del barrio, cultos en casas, hogares VIS y amigos en un solo lugar
+          Cobertura del barrio, cultos en casas, hogares BIS y amigos en un solo lugar
         </p>
       </div>
 
@@ -311,7 +311,7 @@ function GraficaApilada({ titulo, icono, datos, series }: {
   );
 }
 
-// Cultos en casas, VIS y amigos del período. La base de datos solo suma lo que el usuario puede ver.
+// Cultos en casas, BIS y amigos del período. La base de datos solo suma lo que el usuario puede ver.
 function ResumenDeActividad({ periodo, zona }: { periodo: Periodo; zona: string }) {
   const [r, setR] = useState<ResumenActividad | null>(null);
   const [error, setError] = useState(false);
@@ -319,30 +319,30 @@ function ResumenDeActividad({ periodo, zona }: { periodo: Periodo; zona: string 
     void crearClienteNavegador().rpc("resumen_actividad", { p_desde: periodo.desde, p_hasta: periodo.hasta, p_zona: zona || null })
       .then(({ data, error: fallo }) => { setError(!!fallo); setR(data as ResumenActividad | null); });
   }, [periodo, zona]);
-  if (error) return <p className="aviso" role="alert"><AlertTriangle size={18} /><span>No se pudo cargar el resumen de cultos, VIS y amigos.</span></p>;
+  if (error) return <p className="aviso" role="alert"><AlertTriangle size={18} /><span>No se pudo cargar el resumen de cultos, BIS y amigos.</span></p>;
   if (!r) return null;
   const vacio = r.cultos.total + r.personas.vis + r.personas.amigos + r.visitas === 0;
   return (
     <section className="pila" aria-labelledby="titulo-actividad">
-      <h2 id="titulo-actividad" style={{ marginTop: 12 }}><Home size={22} /><span>Cultos, hogares VIS y amigos</span></h2>
+      <h2 id="titulo-actividad" style={{ marginTop: 12 }}><Home size={22} /><span>Cultos, hogares BIS y amigos</span></h2>
       {vacio ? <p className="tenue">No hay cultos, fichas ni visitas en este período.</p> : (
         <>
           <div className="rejilla-kpi">
             <Kpi valor={r.cultos.total} texto="Cultos en casas" subtitulo={`${r.cultos.miercoles} miércoles · ${r.cultos.viernes} viernes`} icono={<Home size={18} />} />
             <Kpi valor={r.cultos.hermanos} texto="Hermanos en cultos" subtitulo={`${r.cultos.amigos} amigos · ${r.cultos.ninos} niños`} icono={<Users size={18} />} />
             <Kpi valor={formatoPesos(r.cultos.ofrenda)} texto="Ofrendas" subtitulo={`${r.cultos.con_enfermos} cultos con enfermos`} icono={<Coins size={18} />} />
-            <Kpi valor={r.personas.vis} texto="Hogares VIS" subtitulo={`${r.personas.integrantes ?? 0} personas · ${r.personas.ninos ?? 0} niños · ${r.visitas} visitas`} icono={<Users size={18} />} />
+            <Kpi valor={r.personas.vis} texto="Hogares BIS" subtitulo={`${r.personas.integrantes ?? 0} personas · ${r.personas.ninos ?? 0} niños · ${r.visitas} visitas`} icono={<Users size={18} />} />
             <Kpi valor={r.personas.amigos} texto="Amigos registrados" subtitulo={`${r.personas.congregados} ya se congregan`} icono={<HeartHandshake size={18} />} />
             <Kpi valor={r.personas.entregaron} texto="Se entregaron a Cristo" subtitulo={`${r.personas.piden_oracion} ${r.personas.piden_oracion === 1 ? "pide" : "piden"} oración · ${r.personas.enfermos} ${r.personas.enfermos === 1 ? "enfermo" : "enfermos"}`} icono={<HandHeart size={18} />} />
           </div>
           <GraficaApilada titulo="Actividad por mes" icono={<TrendingUp size={18} />} datos={r.por_mes} series={[
             { clave: "cultos", nombre: "Cultos", color: "var(--c-cultos)" },
-            { clave: "hogares", nombre: "Hogares VIS", color: "var(--c-vis)" },
+            { clave: "hogares", nombre: "Hogares BIS", color: "var(--c-vis)" },
             { clave: "personas", nombre: "Amigos", color: "var(--c-amigos)" },
             { clave: "visitas", nombre: "Visitas", color: "var(--c-informes)" },
           ]} />
           <Tabla titulo="Cultos por zona" icono={<Layers size={18} />} encabezados={ENCABEZADOS_CULTOS_ZONA} filas={filasCultosPorZona(r)} />
-          <Tabla titulo="Hogares VIS y amigos por zona" icono={<Layers size={18} />} encabezados={ENCABEZADOS_PERSONAS_ZONA} filas={filasPersonasPorZona(r)} />
+          <Tabla titulo="Hogares BIS y amigos por zona" icono={<Layers size={18} />} encabezados={ENCABEZADOS_PERSONAS_ZONA} filas={filasPersonasPorZona(r)} />
         </>
       )}
     </section>

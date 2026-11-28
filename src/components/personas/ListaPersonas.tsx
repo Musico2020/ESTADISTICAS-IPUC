@@ -1,4 +1,5 @@
 "use client";
+import type { Polygon } from "geojson";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HeartHandshake, PlusCircle, Radio, Search, AlertTriangle, HeartPulse, HandHeart, Sparkles, Users } from "lucide-react";
@@ -14,7 +15,7 @@ import type { Sector, Zona } from "@/lib/tipos";
 
 type Fila = {
   id: string; zona_id: string; nombre: string; edad: number | null; lat: number | null; lon: number | null; telefono: string | null;
-  enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean; estado_seguimiento: EstadoSeguimiento;
+  enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean; estado_seguimiento: EstadoSeguimiento; casa: Polygon | null;
 };
 
 export default function ListaPersonas() {
@@ -36,7 +37,7 @@ export default function ListaPersonas() {
 
   const cargar = useCallback(async () => {
     let c = crearClienteNavegador().from("personas")
-      .select("id,zona_id,nombre,edad,lat,lon,telefono,enfermo,pide_oracion,entrego_vida,estado_seguimiento")
+      .select("id,zona_id,nombre,edad,lat,lon,casa,telefono,enfermo,pide_oracion,entrego_vida,estado_seguimiento")
       .eq("tipo", "amigo").order("creado_en", { ascending: false }).limit(500);
     if (zona) c = c.eq("zona_id", zona);
     if (filtro) c = c.eq(filtro, true);
@@ -54,7 +55,7 @@ export default function ListaPersonas() {
   const enVivo = useTiempoReal("personas", cargar);
   const nombreZona = useCallback((id: string) => zonas.find((z) => z.id === id)?.nombre ?? "", [zonas]);
   const puntos: Punto[] = useMemo(() => filas.filter((f) => f.lat !== null && f.lon !== null).map((f) => ({
-    id: f.id, lat: f.lat!, lon: f.lon!, color: COLOR_CAPA.amigos,
+    id: f.id, lat: f.lat!, lon: f.lon!, casa: f.casa, color: COLOR_CAPA.amigos,
     ventana: `<b>${escaparHtml(f.nombre)}</b>${f.edad !== null ? ` · ${f.edad} años` : ""}<br>${escaparHtml(nombreZona(f.zona_id))}<br><a href="/amigos/${f.id}">Ver ficha</a>`,
   })), [filas, nombreZona]);
   const cuenta = (c: "enfermo" | "pide_oracion" | "entrego_vida") => filas.filter((f) => f[c]).length;

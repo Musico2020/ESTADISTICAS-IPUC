@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Map as MapIcon, Home, Users, HeartHandshake, PlusCircle, ClipboardList, HeartPulse, BarChart3,
+  Map as MapIcon, Home, Users, Baby, HeartHandshake, PlusCircle, ClipboardList, HeartPulse, BarChart3,
   FileSpreadsheet, ShieldCheck, LogOut, Plus, Menu, X, User, type LucideIcon,
 } from "lucide-react";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
@@ -28,7 +28,8 @@ function grupos(perfil: Perfil): Grupo[] {
     ] },
     { titulo: "Iglesia en casas", enlaces: [
       { href: "/cultos", texto: "Cultos", icono: Home, seccion: "cultos" },
-      { href: "/vis", texto: "VIS hogares", icono: Users, seccion: "vis" },
+      { href: "/bis", texto: "BIS hogares", icono: Users, seccion: "vis" },
+      { href: "/bis/ninos", texto: "BIS niños", icono: Baby, seccion: "vis" },
       { href: "/amigos", texto: "Amigos", icono: HeartHandshake, seccion: "amigos" },
       { href: "/casos", texto: "Casos", icono: HeartPulse, seccion: "casos" },
     ] },
@@ -38,7 +39,7 @@ function grupos(perfil: Perfil): Grupo[] {
 
 const REGISTRAR: Enlace[] = [
   { href: "/cultos/nuevo", texto: "Culto en casa", icono: Home, seccion: "cultos" },
-  { href: "/vis/nuevo", texto: "Hogar VIS", icono: Users, seccion: "vis" },
+  { href: "/bis/nuevo", texto: "Hogar BIS", icono: Users, seccion: "vis" },
   { href: "/amigos/nuevo", texto: "Amigo", icono: HeartHandshake, seccion: "amigos" },
   { href: "/nuevo-reporte", texto: "Jornada de evangelismo", icono: MapIcon, seccion: "evangelismo" },
 ];
@@ -49,8 +50,10 @@ export default function Navegacion({ perfil }: { perfil: Perfil }) {
   const ruta = usePathname();
   const [hoja, setHoja] = useState<"" | "mas" | "registrar">("");
   const lista = grupos(perfil);
-  const activo = (href: string) => ruta === href || (ruta.startsWith(href + "/") && !REGISTRAR.some((r) => r.href === ruta && r.href !== href));
-  const actual = lista.flatMap((g) => g.enlaces.map((e) => ({ ...e, grupo: g.titulo }))).find((e) => activo(e.href));
+  const todos = lista.flatMap((g) => g.enlaces.map((e) => ({ ...e, grupo: g.titulo })));
+  // Se marca el enlace que más se parece a la ruta: en /bis/ninos/x gana "BIS niños" y no "BIS hogares".
+  const actual = todos.filter((e) => ruta === e.href || ruta.startsWith(e.href + "/")).sort((a, b) => b.href.length - a.href.length)[0];
+  const activo = (href: string) => actual?.href === href;
 
   // Al navegar se cierra la hoja del celular.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reacción a la ruta, no un dato derivado

@@ -383,3 +383,31 @@ describe("resumen de actividad", () => {
     expect((await resumen(a)).error).not.toBeNull();
   });
 });
+
+describe("casas detectadas y ficha del niño", () => {
+  it("un visitante sin sesión no ve las casas ni puede llamar casa_en", async () => {
+    const a = createClient(URL, ANON, { auth: { persistSession: false } });
+    expect((await a.from("edificios").select("id").limit(1)).data ?? []).toEqual([]);
+    expect((await a.rpc("casa_en", { p_lat: 10.4625, p_lon: -73.2585 })).error).not.toBeNull();
+  });
+  it("al guardar un culto la base de datos guarda el contorno de su casa", async () => {
+    const lider = (await usuario("lider_zona", z1)).c;
+    const r = await lider.from("cultos").insert({ zona_id: z1, fecha: "2099-05-05", direccion: "CASA-SECRETA", lat: 10.4625, lon: -73.2585, hermanos: 1, amigos: 0, ninos: 0 })
+      .select("casa").single();
+    expect(r.error).toBeNull();
+    expect(r.data!.casa.type).toBe("Polygon");
+    await srv.from("cultos").delete().eq("direccion", "CASA-SECRETA");
+  });
+  it("la ficha del niño se guarda con el hogar y otra zona no la ve", async () => {
+    const lider = (await usuario("lider_zona", z1)).c;
+    const id = (await lider.rpc("guardar_hogar", {
+      p_hogar: { zona_id: z1, familia: "FAMILIA-NINO", direccion: "Calle 1", autorizacion_menores: true },
+      p_integrantes: [{ nombre: "NINO-FICHA", edad: 9, parentesco: "Hijo", colegio: "COLEGIO-SECRETO", escuela_dominical: true }],
+    })).data;
+    const { data } = await srv.from("personas").select("colegio,escuela_dominical").eq("hogar_id", id).single();
+    expect(data).toEqual({ colegio: "COLEGIO-SECRETO", escuela_dominical: true });
+    const vecino = (await usuario("lider_zona", zVecina)).c;
+    expect((await vecino.from("personas").select("id").eq("colegio", "COLEGIO-SECRETO")).data).toEqual([]);
+    await srv.from("hogares").delete().eq("familia", "FAMILIA-NINO");
+  });
+});

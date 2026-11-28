@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import { capasBase } from "@/lib/mapa/leaflet";
 import "leaflet/dist/leaflet.css";
 import { colorManzana } from "@/lib/mapa/avance";
 import type { EstadoManzana, Manzana, Sector, Zona } from "@/lib/tipos";
@@ -27,9 +28,7 @@ export default function MapaManzanas({ zonas, sectores = [], manzanas, estados, 
     // Si el contenedor cambia de tamaño después de crear el mapa (letra, menú, paneles), Leaflet debe recalcular o deja cuadros grises.
     const tamano = new ResizeObserver(() => mapa.current?.invalidateSize({ animate: false }));
     tamano.observe(contenedor.current);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap",
-    }).addTo(mapa.current);
+    capasBase(mapa.current);
     capa.current = L.layerGroup().addTo(mapa.current);
     return () => { tamano.disconnect(); mapa.current?.remove(); mapa.current = null; encuadrado.current = false; };
   }, []);

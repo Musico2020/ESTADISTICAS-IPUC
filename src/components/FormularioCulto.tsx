@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Crosshair, Users, Baby, Coins, HeartPulse, Layers, Save, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Crosshair, Users, Baby, Coins, HeartPulse, Layers, Save, AlertCircle, CheckCircle2, Home } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import { TEXTO_FUENTE, useCasa } from "@/lib/mapa/casa";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Contador, Paso, SiNo } from "@/components/ui/Controles";
 import { aFilaCulto, cultoVacio, validarCulto, type DatosCulto, type ErroresCulto } from "@/lib/culto/validar";
@@ -39,6 +40,7 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
   const quitarError = (c: keyof ErroresCulto) => setErrores((e) => (e[c] ? { ...e, [c]: undefined } : e));
   const poner = <K extends keyof DatosCulto>(c: K, v: DatosCulto[K]) => { setD((a) => ({ ...a, [c]: v })); quitarError(c); };
   const marcador = useMemo(() => (d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : null), [d.lat, d.lon]);
+  const casa = useCasa(marcador);
 
   // Ubica la casa y, si el usuario maneja varias zonas, propone la zona donde cayó el punto.
   function ubicar(lat: number, lon: number, precision: number | null) {
@@ -111,7 +113,7 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
             <input name="direccion" placeholder="Ej: Calle 18B # 19-30, casa de la hermana Rosa" value={d.direccion} onChange={(e) => poner("direccion", e.target.value)} />
           </Campo>
           <div className="ubicacion">
-            <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} alElegir={(lat, lon) => ubicar(lat, lon, null)} />
+            <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} casa={casa?.geometria} alElegir={(lat, lon) => ubicar(lat, lon, null)} />
             <div className="pila" style={{ gap: 10 }}>
               <button type="button" className="boton" onClick={usarGps} disabled={buscandoGps}>
                 <Crosshair size={18} /><span>{buscandoGps ? "Buscando ubicación..." : "Usar mi ubicación"}</span>
@@ -121,6 +123,7 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
                   ? <><CheckCircle2 size={16} /><span>Ubicación: {marcador.lat.toFixed(6)}, {marcador.lon.toFixed(6)}{d.precision_m ? ` (precisión ${d.precision_m} m)` : ""}</span></>
                   : "Sin ubicación todavía"}
               </p>
+              {casa && <p className="tenue" style={{ fontSize: "0.82rem" }}><Home size={14} style={{ verticalAlign: -2 }} /> {TEXTO_FUENTE[casa.fuente]}</p>}
               <p className="tenue" style={{ fontSize: "0.82rem" }}>Estando en la casa, toque el botón. También puede tocar el mapa para mover el punto.</p>
               {errores.ubicacion && <span className="error" role="alert">{errores.ubicacion}</span>}
             </div>

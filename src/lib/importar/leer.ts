@@ -12,6 +12,20 @@ export type ResultadoFila =
   | { ok: false; motivo: string };
 
 const normalizar = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+// Números escritos en letras, como los llenan algunos en el formulario ("Ocho", "Dos personas").
+const PALABRAS: Record<string, number> = {
+  cero: 0, ninguno: 0, ninguna: 0, uno: 1, una: 1, un: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8,
+  nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, veinte: 20, treinta: 30,
+};
+export function numeroDeTexto(t: string): number | null {
+  const limpio = normalizar(t);
+  const digitos = limpio.match(/^(\d+)(\s|$)/);
+  if (digitos) return +digitos[1];
+  const palabra = limpio.match(/^([a-záéíóúñ]+)/)?.[1];
+  return palabra !== undefined && palabra in PALABRAS ? PALABRAS[palabra] : null;
+}
+
 const DIFICULTADES: Record<string, Dificultad> = {
   "poco tiempo": "poco_tiempo", "falta de acompañamiento": "falta_acompanamiento", "rechazo de las personas": "rechazo",
   "condiciones climáticas": "clima", ninguna: "ninguna", otra: "otra",
@@ -34,12 +48,17 @@ async function sha256(texto: string) {
 
 export async function traducirFila(fila: Record<string, unknown>, zonas: { id: string; numero: number; sector?: number }[]): Promise<ResultadoFila> {
   const datos = new Map(Object.entries(fila).map(([k, v]) => [normalizar(k), v]));
-  const tx = (clave: string) => String(datos.get(clave) ?? "").trim();
+  // Las preguntas del formulario cambian un poco de un año a otro ("Manzana(s) trabajada(s) informe la dirección"):
+  // se busca la columna que empieza por el texto esperado.
+  const valor = (clave: string) => datos.get(clave) ?? [...datos].find(([k]) => k.startsWith(clave))?.[1];
+  const tx = (clave: string) => String(valor(clave) ?? "").trim();
   const advertencias: string[] = [];
   const num = (clave: string, etiqueta: string) => {
     const t = tx(clave);
     if (!t) return null;
     if (/^\d+$/.test(t)) return +t;
+    const n = numeroDeTexto(t);
+    if (n !== null) return n;
     advertencias.push(`${etiqueta}: "${t}" no es un número`);
     return null;
   };
@@ -50,11 +69,12 @@ export async function traducirFila(fila: Record<string, unknown>, zonas: { id: s
   const delSector = zonas.filter((z) => z.sector === Number(numZona)).sort((a, b) => a.numero - b.numero);
   const zona = delSector[0] ?? zonas.find((z) => z.sector === undefined && z.numero === Number(numZona));
   if (!zona) return { ok: false, motivo: `Zona inválida: "${tx("zona / bloque asignado")}"` };
-  const fecha = aFecha(datos.get("fecha de la jornada evangelística"));
+  const fecha = aFecha(valor("fecha de la jornada evangelística"));
   if (!fecha) return { ok: false, motivo: `Fecha inválida: "${tx("fecha de la jornada evangelística")}"` };
 
   const visita = tx("personas que aceptaron visita posterior");
-  const esNumeroVisita = /^\d+$/.test(visita);
+  const numeroVisita = numeroDeTexto(visita);
+  const esNumeroVisita = numeroVisita !== null;
   const difTexto = tx("dificultades encontradas durante la jornada");
   const dificultad = difTexto ? DIFICULTADES[normalizar(difTexto)] ?? "otra" : null;
   const receptividad = num("¿cómo evalúa la receptividad del sector?", "Receptividad");
@@ -74,7 +94,7 @@ export async function traducirFila(fila: Record<string, unknown>, zonas: { id: s
       direccion: tx("manzana(s) trabajada(s)") || null,
       hogares_visitados: num("cantidad de hogares visitados", "Hogares visitados"),
       personas_contactadas: num("cantidad de personas contactadas", "Personas contactadas"),
-      personas_aceptan_visita: esNumeroVisita ? +visita : null,
+      personas_aceptan_visita: numeroVisita,
       nombres_visita: visita && !esNumeroVisita ? visita : null,
       resultado_espiritual: tx("breve descripción del resultado espiritual") || null,
       evangelismo_ninos: si("¿se realizó evangelismo a niños en la zona?"),

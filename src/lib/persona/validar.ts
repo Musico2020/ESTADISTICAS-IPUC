@@ -1,4 +1,4 @@
-// Fichas de amigos. Los integrantes de los hogares de VIS están en lib/hogar.
+// Fichas de amigos. Los integrantes de los hogares de BIS están en lib/hogar.
 export type TipoPersona = "amigo";
 export type EstadoSeguimiento = "nuevo" | "en_seguimiento" | "congregado" | "sin_contacto";
 

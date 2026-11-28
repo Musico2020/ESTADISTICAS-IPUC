@@ -1,4 +1,5 @@
 "use client";
+import type { Polygon } from "geojson";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Users, PlusCircle, Radio, Search, AlertTriangle, HeartPulse, HandHeart, Home, Baby } from "lucide-react";
@@ -15,7 +16,7 @@ import type { Sector, Zona } from "@/lib/tipos";
 type Miembro = { edad: number | null; enfermo: boolean; pide_oracion: boolean };
 type Fila = {
   id: string; zona_id: string; familia: string; direccion: string; lat: number | null; lon: number | null; calamidad: string | null;
-  pide_oracion: boolean; estado_seguimiento: EstadoSeguimiento; creado_en: string; personas: Miembro[];
+  pide_oracion: boolean; estado_seguimiento: EstadoSeguimiento; creado_en: string; personas: Miembro[]; casa: Polygon | null;
 };
 
 export default function ListaHogares() {
@@ -36,7 +37,7 @@ export default function ListaHogares() {
 
   const cargar = useCallback(async () => {
     let c = crearClienteNavegador().from("hogares")
-      .select("id,zona_id,familia,direccion,lat,lon,calamidad,pide_oracion,estado_seguimiento,creado_en,personas(edad,enfermo,pide_oracion)")
+      .select("id,zona_id,familia,direccion,lat,lon,casa,calamidad,pide_oracion,estado_seguimiento,creado_en,personas(edad,enfermo,pide_oracion)")
       .order("creado_en", { ascending: false }).limit(500);
     if (zona) c = c.eq("zona_id", zona);
     if (busqueda.trim()) c = c.or(`familia.ilike.%${busqueda.trim().replace(/[,()]/g, " ")}%,direccion.ilike.%${busqueda.trim().replace(/[,()]/g, " ")}%`);
@@ -54,8 +55,8 @@ export default function ListaHogares() {
   useTiempoReal("personas", cargar);
   const nombreZona = useCallback((id: string) => zonas.find((z) => z.id === id)?.nombre ?? "", [zonas]);
   const puntos: Punto[] = useMemo(() => filas.filter((f) => f.lat !== null && f.lon !== null).map((f) => ({
-    id: f.id, lat: f.lat!, lon: f.lon!, color: COLOR_CAPA.vis,
-    ventana: `<b>${escaparHtml(f.familia)}</b> · ${f.personas.length} integrantes<br>${escaparHtml(f.direccion)}<br>${escaparHtml(nombreZona(f.zona_id))}<br><a href="/vis/${f.id}">Ver hogar</a>`,
+    id: f.id, lat: f.lat!, lon: f.lon!, casa: f.casa, color: COLOR_CAPA.vis,
+    ventana: `<b>${escaparHtml(f.familia)}</b> · ${f.personas.length} integrantes<br>${escaparHtml(f.direccion)}<br>${escaparHtml(nombreZona(f.zona_id))}<br><a href="/bis/${f.id}">Ver hogar</a>`,
   })), [filas, nombreZona]);
   const miembros = filas.flatMap((f) => f.personas);
 
@@ -63,10 +64,10 @@ export default function ListaHogares() {
     <div className="pila">
       <div className="cabecera">
         <div>
-          <h1><Users size={28} /><span>VIS: hogares visitados</span></h1>
+          <h1><Users size={28} /><span>BIS: hogares visitados</span></h1>
           <p className="tenue">Cada hogar con su familia completa, sus necesidades y las visitas</p>
         </div>
-        <Link href="/vis/nuevo" className="boton"><PlusCircle size={18} /><span>Registrar hogar</span></Link>
+        <Link href="/bis/nuevo" className="boton"><PlusCircle size={18} /><span>Registrar hogar</span></Link>
       </div>
 
       <div className="tarjeta filtros">
@@ -105,7 +106,7 @@ export default function ListaHogares() {
             <tbody>
               {filas.map((f) => (
                 <tr key={f.id}>
-                  <td><Link href={`/vis/${f.id}`} className="quien"><Avatar nombre={f.familia} /><span><b>{f.familia}</b><small>{f.direccion}</small></span></Link></td>
+                  <td><Link href={`/bis/${f.id}`} className="quien"><Avatar nombre={f.familia} /><span><b>{f.familia}</b><small>{f.direccion}</small></span></Link></td>
                   <td>{nombreZona(f.zona_id)}</td>
                   <td className="numero">{f.personas.length}</td>
                   <td style={{ maxWidth: 280 }}>{f.calamidad ?? <span className="tenue">-</span>}</td>

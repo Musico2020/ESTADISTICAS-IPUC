@@ -2,7 +2,7 @@
 export type Seccion = "evangelismo" | "cultos" | "vis" | "amigos" | "casos" | "informes" | "admin";
 
 const PREFIJOS: [string, Seccion][] = [
-  ["/cultos", "cultos"], ["/vis", "vis"], ["/amigos", "amigos"], ["/casos", "casos"],
+  ["/cultos", "cultos"], ["/bis", "vis"], ["/amigos", "amigos"], ["/casos", "casos"],
   ["/estadisticas", "informes"], ["/informes", "informes"], ["/administracion", "admin"], ["/cuenta", "admin"],
 ];
 

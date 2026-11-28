@@ -69,3 +69,25 @@ describe("traducirFila", () => {
     expect(a.ok && b.ok && a.reporte.huella_importacion === b.reporte.huella_importacion).toBe(true);
   });
 });
+
+describe("formulario 2026", () => {
+  it("encuentra la columna aunque la pregunta tenga texto adicional", async () => {
+    const f = fila();
+    delete (f as Record<string, unknown>)["  Manzana(s) trabajada(s)  "];
+    const r = await traducirFila({ ...f, "  Manzana(s) trabajada(s)  informe la dirección": "Calle 17A # 21-59" }, zonas);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.reporte.direccion).toBe("Calle 17A # 21-59");
+  });
+  it("entiende números escritos en letras", async () => {
+    const r = await traducirFila(fila({ "  Cantidad de personas contactadas  ": "Ocho", "  Cantidad de hogares visitados  ": "4 personas",
+      "  Personas que aceptaron visita posterior  ": "Una" }), zonas);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.reporte).toMatchObject({ personas_contactadas: 8, hogares_visitados: 4, personas_aceptan_visita: 1, nombres_visita: null });
+    expect(r.advertencias.join()).not.toMatch(/no es un número/);
+  });
+  it("un texto sin número en visitas se guarda como nombres", async () => {
+    const r = await traducirFila(fila({ "  Personas que aceptaron visita posterior  ": "Todas quieren" }), zonas);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.reporte).toMatchObject({ personas_aceptan_visita: null, nombres_visita: "Todas quieren" });
+  });
+});

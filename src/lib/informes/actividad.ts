@@ -13,7 +13,7 @@ export const ENCABEZADOS_CULTOS_ZONA = ["Zona", "Cultos", "Hermanos", "Amigos", 
 export const filasCultosPorZona = (r: ResumenActividad) =>
   r.por_zona.filter((z) => z.cultos > 0).map((z) => [z.nombre, z.cultos, z.hermanos, z.amigos, formatoPesos(z.ofrenda)]);
 
-export const ENCABEZADOS_PERSONAS_ZONA = ["Zona", "Hogares VIS", "Personas en hogares", "Amigos", "Se entregaron", "Piden oración", "Visitas"];
+export const ENCABEZADOS_PERSONAS_ZONA = ["Zona", "Hogares BIS", "Personas en hogares", "Amigos", "Se entregaron", "Piden oración", "Visitas"];
 export const filasPersonasPorZona = (r: ResumenActividad) =>
   r.por_zona.filter((z) => z.vis + z.fichas_amigos + z.visitas > 0).map((z) => [z.nombre, z.vis, z.integrantes ?? 0, z.fichas_amigos, z.entregaron, z.oracion, z.visitas]);
 
@@ -24,7 +24,7 @@ export const filasTotalesCultos = (r: ResumenActividad): (string | number)[][] =
 ];
 
 export const filasTotalesPersonas = (r: ResumenActividad): (string | number)[][] => [
-  ["Hogares VIS visitados", r.personas.vis], ["Personas en esos hogares", r.personas.integrantes ?? 0],
+  ["Hogares BIS visitados", r.personas.vis], ["Personas en esos hogares", r.personas.integrantes ?? 0],
   ["Niños y jóvenes en los hogares", r.personas.ninos ?? 0], ["Amigos registrados", r.personas.amigos],
   ["Se entregaron a Cristo", r.personas.entregaron], ["Ya se congregan", r.personas.congregados],
   ["Enfermos", r.personas.enfermos], ["Piden oración", r.personas.piden_oracion], ["Visitas realizadas", r.visitas],

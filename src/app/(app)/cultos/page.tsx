@@ -1,4 +1,6 @@
 "use client";
+import type { Polygon } from "geojson";
+import { COLOR_CAPA } from "@/lib/mapa/capas";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Home, PlusCircle, Radio, AlertTriangle } from "lucide-react";
@@ -14,7 +16,7 @@ import type { Sector, Zona } from "@/lib/tipos";
 
 type Culto = {
   id: string; zona_id: string; fecha: string; dia_semana: number; direccion: string; lat: number; lon: number;
-  hermanos: number; amigos: number; ninos: number; ofrenda: number; hubo_enfermos: boolean;
+  hermanos: number; amigos: number; ninos: number; ofrenda: number; hubo_enfermos: boolean; casa: Polygon | null;
 };
 
 export default function PaginaCultos() {
@@ -36,7 +38,7 @@ export default function PaginaCultos() {
 
   const cargar = useCallback(async () => {
     let c = crearClienteNavegador().from("cultos")
-      .select("id,zona_id,fecha,dia_semana,direccion,lat,lon,hermanos,amigos,ninos,ofrenda,hubo_enfermos")
+      .select("id,zona_id,fecha,dia_semana,direccion,lat,lon,casa,hermanos,amigos,ninos,ofrenda,hubo_enfermos")
       .gte("fecha", periodo.desde).lte("fecha", periodo.hasta).order("fecha", { ascending: false }).order("creado_en", { ascending: false });
     if (zona) c = c.eq("zona_id", zona);
     const { data, error: fallo } = await c;
@@ -57,7 +59,7 @@ export default function PaginaCultos() {
 
   const nombreZona = useCallback((id: string) => zonas.find((z) => z.id === id)?.nombre ?? "", [zonas]);
   const puntos: Punto[] = useMemo(() => cultos.map((c) => ({
-    id: c.id, lat: c.lat, lon: c.lon, color: "#22c55e",
+    id: c.id, lat: c.lat, lon: c.lon, casa: c.casa, color: COLOR_CAPA.cultos,
     ventana: `<b>${escaparHtml(c.direccion)}</b><br>${DIAS[c.dia_semana]} ${c.fecha} · ${escaparHtml(nombreZona(c.zona_id))}<br>`
       + `Hermanos: ${c.hermanos} · Amigos: ${c.amigos} · Niños: ${c.ninos}<br><a href="/cultos/${c.id}">Ver detalle</a>`,
   })), [cultos, nombreZona]);
@@ -69,7 +71,7 @@ export default function PaginaCultos() {
     <div className="pila">
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
         <div>
-          <h1><Home size={28} style={{ color: "var(--marca)" }} /><span>Cultos en casas</span></h1>
+          <h1><Home size={28} /><span>Cultos en casas</span></h1>
           <p className="tenue">Cada casa donde se hizo culto aparece en verde, en tiempo real</p>
         </div>
         <Link href="/cultos/nuevo" className="boton"><PlusCircle size={18} /><span>Registrar culto</span></Link>

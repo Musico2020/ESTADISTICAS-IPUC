@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Crosshair, Save, AlertCircle, User, Phone, Layers, CheckCircle2 } from "lucide-react";
+import { Crosshair, Save, AlertCircle, User, Phone, Layers, CheckCircle2, Home } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import { TEXTO_FUENTE, useCasa } from "@/lib/mapa/casa";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Paso, SiNo } from "@/components/ui/Controles";
 import { useGps } from "@/lib/gps";
@@ -37,6 +38,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
 
   const permitidas = useMemo(() => zonasPermitidas(perfil, zonas), [perfil, zonas]);
   const marcador = useMemo(() => (d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : null), [d.lat, d.lon]);
+  const casa = useCasa(marcador);
   const quitarError = (c: keyof DatosPersona) => {
     setErrores((e) => (e[c] ? { ...e, [c]: undefined } : e));
     setAviso((a) => (a === REVISE ? "" : a));
@@ -105,7 +107,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
         <Paso numero={2} titulo="Ubicación" detalle="Opcional" />
         {texto("direccion", "Dirección", { ayuda: "Ej: Calle 17 # 20-15" })}
         <div className="ubicacion">
-          <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} alElegir={ubicar} />
+          <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} casa={casa?.geometria} alElegir={ubicar} />
           <div className="pila" style={{ gap: 10 }}>
             <button type="button" className="boton secundario" onClick={() => gps.pedir((p) => ubicar(p.lat, p.lon))} disabled={gps.buscando}>
               <Crosshair size={18} /><span>{gps.buscando ? "Buscando ubicación..." : "Usar mi ubicación"}</span>
@@ -114,6 +116,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
             <p className={marcador ? "exito-box" : "tenue"} style={{ fontSize: "0.85rem" }}>
               {marcador ? <><CheckCircle2 size={16} /><span>Ubicación: {marcador.lat.toFixed(6)}, {marcador.lon.toFixed(6)}</span></> : "Sin ubicación. Puede tocar el mapa para marcar la casa."}
             </p>
+              {casa && <p className="tenue" style={{ fontSize: "0.82rem" }}><Home size={14} style={{ verticalAlign: -2 }} /> {TEXTO_FUENTE[casa.fuente]}</p>}
           </div>
         </div>
       </section>

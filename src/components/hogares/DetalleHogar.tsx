@@ -1,4 +1,5 @@
 "use client";
+import type { Polygon } from "geojson";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -18,11 +19,13 @@ import type { Zona } from "@/lib/tipos";
 type Miembro = {
   id: string; nombre: string; edad: number | null; parentesco: string | null; telefono: string | null; enfermo: boolean;
   pide_oracion: boolean; peticion: string | null; entrego_vida: boolean; estado_seguimiento: EstadoSeguimiento;
+  colegio: string | null; grado: string | null; salud: string | null; talla: string | null; escuela_dominical: boolean;
 };
 type Hogar = {
   id: string; zona_id: string; creado_por: string; creado_en: string; familia: string; direccion: string; lat: number | null; lon: number | null;
   precision_m: number | null; telefono: string | null; calamidad: string | null; pide_oracion: boolean; peticion: string | null; atendio: string | null;
   autorizacion_menores: boolean; estado_seguimiento: EstadoSeguimiento; notas: string | null; culto_id: string | null; personas: Miembro[];
+  casa: Polygon | null;
 };
 type Visita = { id: string; fecha: string; notas: string | null; lat: number | null; lon: number | null };
 
@@ -33,6 +36,7 @@ const aDatos = (h: Hogar): DatosHogar => ({
   integrantes: h.personas.map((p): Integrante => ({
     id: p.id, nombre: p.nombre, edad: p.edad === null ? "" : String(p.edad), parentesco: p.parentesco ?? "", telefono: p.telefono ?? "",
     enfermo: p.enfermo, pide_oracion: p.pide_oracion, peticion: p.peticion ?? "", entrego_vida: p.entrego_vida, estado_seguimiento: p.estado_seguimiento,
+    colegio: p.colegio ?? "", grado: p.grado ?? "", salud: p.salud ?? "", talla: p.talla ?? "", escuela_dominical: p.escuela_dominical,
   })),
 });
 
@@ -52,7 +56,7 @@ export default function DetalleHogar() {
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
     const [r, v, z] = await Promise.all([
-      db.from("hogares").select("*,personas(id,nombre,edad,parentesco,telefono,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,creado_en)")
+      db.from("hogares").select("*,personas(id,nombre,edad,parentesco,telefono,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,creado_en,colegio,grado,salud,talla,escuela_dominical)")
         .eq("id", id).order("creado_en", { referencedTable: "personas" }).maybeSingle(),
       db.from("visitas").select("id,fecha,notas,lat,lon").eq("hogar_id", id).order("fecha", { ascending: false }),
       db.from("zonas").select("*").order("numero"),
@@ -91,7 +95,7 @@ export default function DetalleHogar() {
     if (!window.confirm("¿Eliminar este hogar con sus integrantes y visitas? Esta acción no se puede deshacer.")) return;
     const { error } = await crearClienteNavegador().from("hogares").delete().eq("id", id);
     if (error) { setMensaje("No se pudo eliminar el hogar."); return; }
-    router.push("/vis");
+    router.push("/bis");
   }
 
   if (editando) {
@@ -119,7 +123,7 @@ export default function DetalleHogar() {
           <p className="tenue">{h.personas.length} integrantes · {zona?.nombre}</p>
         </div>
         <div className="fila">
-          <Link href="/vis" className="boton fantasma"><ArrowLeft size={16} /><span>Volver</span></Link>
+          <Link href="/bis" className="boton fantasma"><ArrowLeft size={16} /><span>Volver</span></Link>
           {puedeCorregir(perfil, zona, h.creado_por) && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
           {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
         </div>
@@ -129,7 +133,7 @@ export default function DetalleHogar() {
         <div className="tabla-envoltura">
           <table><tbody>{datos.map(([e, v]) => <tr key={e}><th scope="row">{e}</th><td>{v}</td></tr>)}</tbody></table>
         </div>
-        {marcador ? <MapaPuntosDinamico zonas={soloZona} marcador={marcador} /> : <div className="tarjeta vacio"><b>Sin ubicación</b><p className="tenue">Corrija el hogar para marcarlo en el mapa.</p></div>}
+        {marcador ? <MapaPuntosDinamico zonas={soloZona} marcador={marcador} casa={h.casa} /> : <div className="tarjeta vacio"><b>Sin ubicación</b><p className="tenue">Corrija el hogar para marcarlo en el mapa.</p></div>}
       </div>
 
       <section className="pila" style={{ gap: 10 }}>
@@ -140,7 +144,9 @@ export default function DetalleHogar() {
             <tbody>
               {h.personas.map((p) => (
                 <tr key={p.id}>
-                  <td><span className="quien"><Avatar nombre={p.nombre} /><span><b>{p.nombre}</b><small>{p.telefono ?? (p.peticion ? `Petición: ${p.peticion}` : "")}</small></span></span></td>
+                  <td>{p.edad !== null && p.edad < 18
+                    ? <Link href={`/bis/ninos/${p.id}`} className="quien"><Avatar nombre={p.nombre} /><span><b>{p.nombre}</b><small>Ver ficha del niño</small></span></Link>
+                    : <span className="quien"><Avatar nombre={p.nombre} /><span><b>{p.nombre}</b><small>{p.telefono ?? (p.peticion ? `Petición: ${p.peticion}` : "")}</small></span></span>}</td>
                   <td>{p.parentesco ?? "-"}</td>
                   <td className="numero">{p.edad ?? "-"}</td>
                   <td><Etiquetas fila={p} /></td>

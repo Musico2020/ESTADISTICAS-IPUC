@@ -5,6 +5,8 @@ export const PARENTESCOS = ["Padre", "Madre", "Hijo", "Hija", "Abuelo", "Abuela"
 export type Integrante = {
   id?: string; nombre: string; edad: string; parentesco: string; telefono: string;
   enfermo: boolean; pide_oracion: boolean; peticion: string; entrego_vida: boolean; estado_seguimiento: EstadoSeguimiento;
+  // Ficha del niño: solo se llena para los menores de 18 años.
+  colegio: string; grado: string; salud: string; talla: string; escuela_dominical: boolean;
 };
 export type DatosHogar = {
   id?: string; zona_id: string; familia: string; direccion: string; lat: number | null; lon: number | null; precision_m: number | null;
@@ -17,6 +19,7 @@ export type ErroresHogar = Partial<Record<Exclude<keyof DatosHogar, "integrantes
 
 export const integranteVacio = (): Integrante => ({
   nombre: "", edad: "", parentesco: "", telefono: "", enfermo: false, pide_oracion: false, peticion: "", entrego_vida: false, estado_seguimiento: "nuevo",
+  colegio: "", grado: "", salud: "", talla: "", escuela_dominical: false,
 });
 export const hogarVacio = (zona_id = "", culto_id: string | null = null): DatosHogar => ({
   zona_id, familia: "", direccion: "", lat: null, lon: null, precision_m: null, telefono: "", calamidad: "", pide_oracion: false,
@@ -67,6 +70,9 @@ export function aParametrosHogar(d: DatosHogar) {
       id: i.id ?? null, nombre: i.nombre.trim(), edad: +i.edad, parentesco: i.parentesco.trim(), telefono: texto(i.telefono),
       enfermo: i.enfermo, pide_oracion: i.pide_oracion, peticion: i.pide_oracion ? texto(i.peticion) : null,
       entrego_vida: i.entrego_vida, estado_seguimiento: i.estado_seguimiento,
+      ...(esMenor(i)
+        ? { colegio: texto(i.colegio), grado: texto(i.grado), salud: texto(i.salud), talla: texto(i.talla), escuela_dominical: i.escuela_dominical }
+        : { colegio: null, grado: null, salud: null, talla: null, escuela_dominical: false }),
     })),
   };
 }
