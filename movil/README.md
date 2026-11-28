@@ -6,10 +6,11 @@ App de Android para los líderes y coordinadores. Usa la misma base de datos de 
 
 - Ingreso con usuario y contraseña, los mismos del sitio web.
 - **Culto en casa:** ubicación con el GPS del celular, asistencia con contadores, ofrenda y enfermos.
-- **VIS:** el hogar visitado con cada integrante de la familia. Si hay menores, se exige la autorización del adulto responsable.
+- **BIS:** el hogar visitado con cada integrante de la familia. Si hay menores, se exige la autorización del adulto responsable.
 - **Amigo:** entregas, enfermos y peticiones de oración.
 - **Evangelismo:** jornada por manzanas, tocándolas en el mapa.
-- **Mapa de mi zona:** manzanas, cultos, hogares VIS y amigos, con avisos en tiempo real.
+- **Mapa:** manzanas con vista de avance o por zona, el contorno de cada casa (culto, hogar BIS, amigo), vista satelital y avisos en tiempo real.
+- **BIS niños:** los niños de los hogares visitados con su ficha (colegio, grado, salud, escuela dominical).
 
 Los formularios van por pasos, con botones grandes para el dedo y el color de cada sección.
 

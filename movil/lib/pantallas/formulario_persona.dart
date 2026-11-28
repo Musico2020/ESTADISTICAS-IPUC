@@ -3,7 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
 import '../ui/campos.dart';
-import '../ui/mapa_base.dart';
+import '../ui/mapa_casa.dart';
 import '../ui/pasos.dart';
 import '../ui/tema.dart';
 import 'sesion.dart';
@@ -107,7 +107,7 @@ class _FormularioPersonaState extends State<FormularioPersona> {
                 Seccion('Ubicación', icono: Icons.place, detalle: 'Opcional', [
                   campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15'),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, alTocar: _usarGps, opcional: true),
-                  MapaBase(zonas: s.misZonas, marcador: _ubicacion, alTocar: _ubicar, alto: 240),
+                  MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: _ubicar, alto: 240),
                 ]),
               ]),
           Paso('Oración y seguimiento', campos: const {'peticion'}, () => [

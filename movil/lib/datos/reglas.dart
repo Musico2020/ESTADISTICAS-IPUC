@@ -89,7 +89,7 @@ Map<String, String> validarCulto({
   return e;
 }
 
-/// Ficha de un amigo. Los integrantes de los hogares de VIS se validan con validarHogar.
+/// Ficha de un amigo. Los integrantes de los hogares de BIS se validan con validarHogar.
 Map<String, String> validarPersona({
   required String? zonaId, required String nombre, required String edad, required String telefono,
   required bool pideOracion, required String peticion,
@@ -113,7 +113,8 @@ const parentescos = ['Padre', 'Madre', 'Hijo', 'Hija', 'Abuelo', 'Abuela', 'Tío
 /// Una persona que vive en el hogar visitado. Los textos se editan directamente en el formulario.
 class Integrante {
   Integrante({this.id, this.nombre = '', this.edad = '', this.parentesco, this.telefono = '', this.peticion = '',
-      this.enfermo = false, this.pideOracion = false, this.entregoVida = false, this.estado = 'nuevo'});
+      this.enfermo = false, this.pideOracion = false, this.entregoVida = false, this.estado = 'nuevo',
+      this.colegio = '', this.grado = '', this.salud = '', this.talla = '', this.escuelaDominical = false});
   final String? id;
   String nombre;
   String edad;
@@ -124,6 +125,12 @@ class Integrante {
   bool pideOracion;
   bool entregoVida;
   String estado;
+  // Ficha del niño (BIS niños): solo se guarda para los menores de 18 años.
+  String colegio;
+  String grado;
+  String salud;
+  String talla;
+  bool escuelaDominical;
 
   bool get esMenor => esEntero(edad) && int.parse(edad.trim()) < 18;
 
@@ -131,7 +138,11 @@ class Integrante {
         'id': id, 'nombre': nombre.trim(), 'edad': int.parse(edad.trim()), 'parentesco': parentesco,
         'telefono': telefono.trim().isEmpty ? null : telefono.trim(), 'enfermo': enfermo, 'pide_oracion': pideOracion,
         'peticion': pideOracion && peticion.trim().isNotEmpty ? peticion.trim() : null, 'entrego_vida': entregoVida, 'estado_seguimiento': estado,
+        'colegio': esMenor ? _o(colegio) : null, 'grado': esMenor ? _o(grado) : null, 'salud': esMenor ? _o(salud) : null,
+        'talla': esMenor ? _o(talla) : null, 'escuela_dominical': esMenor && escuelaDominical,
       };
+
+  static String? _o(String t) => t.trim().isEmpty ? null : t.trim();
 }
 
 /// Errores del hogar. Los de cada integrante usan la clave `i<n>.<campo>`, por ejemplo "i1.edad".

@@ -12,6 +12,13 @@ Area leerArea(Map<String, dynamic> geojson) {
   return geojson['type'] == 'MultiPolygon' ? coords.map((p) => poligono(p as List)).toList() : [poligono(coords)];
 }
 
+/// Borde exterior de un polígono GeoJSON (el contorno de una casa), o null si no viene.
+List<LatLng>? anilloDe(dynamic geojson) {
+  if (geojson is! Map || geojson['type'] != 'Polygon') return null;
+  final borde = (geojson['coordinates'] as List).first as List;
+  return [for (final p in borde) LatLng((p[1] as num).toDouble(), (p[0] as num).toDouble())];
+}
+
 enum Rol { administrador, coordinadorSector, coordinadorZona, liderZona, usuario }
 
 Rol rolDesde(String r) => switch (r) {

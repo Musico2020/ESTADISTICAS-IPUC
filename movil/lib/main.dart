@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'datos/repositorio.dart';
 import 'ui/tema.dart';
 import 'pantallas/ingreso.dart';
-import 'pantallas/inicio.dart';
+import 'pantallas/principal.dart';
 import 'pantallas/sesion.dart';
 
 // Se pasan al compilar (--dart-define); la clave pública de Supabase no da acceso a nada sin iniciar sesión.
@@ -65,7 +65,7 @@ class _Puerta extends StatelessWidget {
                   ),
                 );
               }
-              return PantallaInicio(sesion: sesion);
+              return PantallaPrincipal(sesion: sesion);
             },
           );
         },

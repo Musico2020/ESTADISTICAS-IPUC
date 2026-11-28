@@ -16,7 +16,7 @@ void main() {
 
   Repositorio nuevo() => Repositorio(SupabaseClient(url, clave, authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit)));
 
-  test('un líder entra con usuario, guarda culto, hogar VIS y jornada en su zona', () async {
+  test('un líder entra con usuario, guarda culto, hogar BIS y jornada en su zona', () async {
     final lider = nuevo();
     await lider.ingresar(env['IPUC_LIDER']!, env['IPUC_LIDER_CLAVE']!);
     final perfil = (await lider.perfil())!;
@@ -49,6 +49,12 @@ void main() {
       throwsA(isA<PostgrestException>()),
     );
     expect((await lider.hogares(soloConUbicacion: false)).where((h) => h['familia'] == '$marca sin permiso'), isEmpty);
+
+    // La base de datos detecta la casa en el punto y la guarda con el culto.
+    final casa = await lider.casaEn(centro);
+    expect(casa.contorno, isNotNull);
+    final ninos = await lider.ninos();
+    expect(ninos.where((n) => n['nombre'] == '$marca niño'), hasLength(1));
 
     final idReporte = await lider.guardarReporte({
       'zona_id': perfil.zonaId, 'responsable_nombre': marca, 'coordinador_nombre': 'C', 'fecha_jornada': DateTime.now().toIso8601String().substring(0, 10),

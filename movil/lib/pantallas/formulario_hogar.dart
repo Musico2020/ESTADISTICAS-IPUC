@@ -3,12 +3,12 @@ import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
 import '../ui/campos.dart';
-import '../ui/mapa_base.dart';
+import '../ui/mapa_casa.dart';
 import '../ui/pasos.dart';
 import '../ui/tema.dart';
 import 'sesion.dart';
 
-/// VIS: registro del hogar visitado con toda su familia.
+/// BIS: registro del hogar visitado con toda su familia.
 class FormularioHogar extends StatefulWidget {
   const FormularioHogar({super.key, required this.sesion});
   final Sesion sesion;
@@ -31,7 +31,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
   bool _enviando = false;
   Map<String, String> _errores = {};
 
-  static Map<String, TextEditingController> _controles() => {for (final k in ['nombre', 'edad', 'telefono', 'peticion']) k: TextEditingController()};
+  static Map<String, TextEditingController> _controles() => {for (final k in ['nombre', 'edad', 'telefono', 'peticion', 'colegio', 'grado', 'salud', 'talla']) k: TextEditingController()};
 
   String _t(String k) => _c[k]!.text.trim();
   void _quitar(String c) => setState(() => _errores = {..._errores}..remove(c));
@@ -43,6 +43,10 @@ class _FormularioHogarState extends State<FormularioHogar> {
       i.edad = t['edad']!.text;
       i.telefono = t['telefono']!.text;
       i.peticion = t['peticion']!.text;
+      i.colegio = t['colegio']!.text;
+      i.grado = t['grado']!.text;
+      i.salud = t['salud']!.text;
+      i.talla = t['talla']!.text;
     }
   }
 
@@ -151,6 +155,34 @@ class _FormularioHogarState extends State<FormularioHogar> {
           if (i.pideOracion) Campo('Petición de oración', t['peticion']!, error: err('peticion'), alCambiar: () => limpiar('peticion')),
           SiNo('¿Se entregó a Cristo?', i.entregoVida, (v) => setState(() => i.entregoVida = v)),
           Desplegable('Seguimiento', i.estado, estadosSeguimiento, (v) => setState(() => i.estado = v ?? 'nuevo')),
+          if (i.esMenor)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colores.vis.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colores.vis.withValues(alpha: 0.4), width: 1.5),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    Icon(Icons.child_care, color: Colores.vis, size: 18),
+                    SizedBox(width: 6),
+                    Text('Ficha del niño (BIS niños)', style: TextStyle(fontWeight: FontWeight.w800, color: Colores.vis)),
+                  ]),
+                ),
+                Campo('Colegio (opcional)', t['colegio']!),
+                Row(children: [
+                  Expanded(child: Campo('Grado', t['grado']!, ayuda: 'Ej: 3°')),
+                  const SizedBox(width: 10),
+                  Expanded(child: Campo('Talla de ropa', t['talla']!)),
+                ]),
+                Campo('Salud o necesidades especiales', t['salud']!, ayuda: 'Ej: asma, necesita lentes'),
+                SiNo('¿Va a la escuela dominical?', i.escuelaDominical, (v) => setState(() => i.escuelaDominical = v)),
+              ]),
+            ),
         ]),
       ),
     );
@@ -167,7 +199,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
     return ConSeccion(
       Colores.vis,
       FormularioPorPasos(
-        titulo: 'VIS: hogar visitado',
+        titulo: 'BIS: hogar visitado',
         textoGuardar: 'Guardar hogar',
         enviando: _enviando,
         validar: _validar,
@@ -181,7 +213,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
                   campo('telefono', 'Teléfono del hogar (opcional)', teclado: TextInputType.phone, icono: Icons.phone),
                   campo('atendio', 'Quién recibió la visita (opcional)', ayuda: 'Ej: la abuela, señora Carmen'),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),
-                  MapaBase(zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null), alto: 240),
+                  MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null), alto: 240),
                 ]),
               ]),
           Paso('Familia', campos: camposIntegrantes, () => [

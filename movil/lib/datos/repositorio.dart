@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:latlong2/latlong.dart';
+
 import 'modelos.dart';
 import 'reglas.dart';
 
@@ -38,16 +40,16 @@ class Repositorio {
 
   Future<List<Map<String, dynamic>>> cultos(String desde, String hasta) => db
       .from('cultos')
-      .select('id,zona_id,fecha,dia_semana,direccion,lat,lon,hermanos,amigos,ninos')
+      .select('id,zona_id,fecha,dia_semana,direccion,lat,lon,casa,hermanos,amigos,ninos')
       .gte('fecha', desde)
       .lte('fecha', hasta);
 
   Future<List<Map<String, dynamic>>> personas() =>
-      db.from('personas').select('id,tipo,zona_id,nombre,edad,lat,lon,pide_oracion,enfermo').eq('tipo', 'amigo').not('lat', 'is', null);
+      db.from('personas').select('id,tipo,zona_id,nombre,edad,lat,lon,casa,pide_oracion,enfermo').eq('tipo', 'amigo').not('lat', 'is', null);
 
-  /// Hogares de VIS con la edad y la situación de sus integrantes.
+  /// Hogares de BIS con la edad y la situación de sus integrantes.
   Future<List<Map<String, dynamic>>> hogares({bool soloConUbicacion = true}) {
-    final q = db.from('hogares').select('id,zona_id,familia,direccion,lat,lon,pide_oracion,creado_en,personas(edad,enfermo,pide_oracion)');
+    final q = db.from('hogares').select('id,zona_id,familia,direccion,lat,lon,casa,pide_oracion,creado_en,personas(edad,enfermo,pide_oracion)');
     return soloConUbicacion ? q.not('lat', 'is', null) : q;
   }
 
@@ -56,6 +58,20 @@ class Repositorio {
 
   Future<String> guardarPersona(Map<String, dynamic> fila) async =>
       (await db.from('personas').insert(fila).select('id').single())['id'] as String;
+
+  /// BIS niños: los menores de 18 años de los hogares, con su ficha y su hogar.
+  Future<List<Map<String, dynamic>>> ninos() => db
+      .from('personas')
+      .select('id,zona_id,nombre,edad,parentesco,colegio,grado,salud,talla,escuela_dominical,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,hogares(familia,direccion,calamidad)')
+      .eq('tipo', 'integrante')
+      .lt('edad', 18)
+      .order('nombre');
+
+  /// La casa que la base de datos detecta en un punto (la misma que guardará con el registro).
+  Future<({List<LatLng>? contorno, String fuente})> casaEn(LatLng p) async {
+    final r = await db.rpc('casa_en', params: {'p_lat': p.latitude, 'p_lon': p.longitude}) as Map<String, dynamic>;
+    return (contorno: anilloDe(r['geometria']), fuente: r['fuente'] as String);
+  }
 
   /// Guarda el hogar y sus integrantes en una sola transacción; la base de datos exige la autorización si hay menores.
   Future<String> guardarHogar(Map<String, dynamic> hogar, List<Map<String, dynamic>> integrantes) async =>

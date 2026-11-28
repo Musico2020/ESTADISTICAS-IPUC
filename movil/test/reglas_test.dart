@@ -100,6 +100,14 @@ void main() {
       expect(hogar([adulto(), nino]).keys, contains('autorizacion'));
       expect(hogar([adulto(), nino], autorizacion: true), isEmpty);
     });
+    test('la ficha del niño solo se guarda para menores', () {
+      final nino = Integrante(nombre: 'Luis', edad: '8', parentesco: 'Hijo', colegio: ' Loperena ', escuelaDominical: true).aFila();
+      expect(nino, containsPair('colegio', 'Loperena'));
+      expect(nino, containsPair('escuela_dominical', true));
+      final adulto = Integrante(nombre: 'Ana', edad: '34', parentesco: 'Madre', colegio: 'X', escuelaDominical: true).aFila();
+      expect(adulto, containsPair('colegio', null));
+      expect(adulto, containsPair('escuela_dominical', false));
+    });
     test('convierte el integrante en la fila que espera la base de datos', () {
       final fila = Integrante(nombre: ' Ana ', edad: '34', parentesco: 'Madre', peticion: 'x').aFila();
       expect(fila, containsPair('edad', 34));

@@ -3,7 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
 import '../ui/campos.dart';
-import '../ui/mapa_base.dart';
+import '../ui/mapa_casa.dart';
 import '../ui/pasos.dart';
 import '../ui/tema.dart';
 import 'sesion.dart';
@@ -110,7 +110,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
                   SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: (z) => setState(() { _zona = z; _errores.remove('zona'); })),
                   Campo('Dirección de la casa', _direccion, icono: Icons.place, error: _errores['direccion'], ayuda: 'Ej: Calle 18B # 19-30', alCambiar: () => _quitar('direccion')),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
-                  MapaBase(zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null), alto: 260),
+                  MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null)),
                   if (_aviso != null) Aviso(_aviso!, bien: false),
                 ]),
               ]),

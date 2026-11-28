@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../datos/modelos.dart';
 import '../datos/reglas.dart';
 import '../ui/mapa_base.dart';
 import '../ui/tema.dart';
@@ -21,6 +22,8 @@ class _PantallaMapaState extends State<PantallaMapa> {
   Set<String> _alcanzadas = {};
   List<PuntoMapa> _puntos = [];
   bool _cargando = true;
+  bool _satelite = false;
+  bool _porZona = false;
   String? _error;
 
   String get _desde => '${DateTime.now().year}-01-01';
@@ -63,19 +66,22 @@ class _PantallaMapaState extends State<PantallaMapa> {
         _puntos = [
           for (final c in cultos)
             PuntoMapa(LatLng((c['lat'] as num).toDouble(), (c['lon'] as num).toDouble()), Colores.cultos, 'Culto · ${c['direccion']}',
-                '${dias[c['dia_semana'] as int]} ${c['fecha']} · ${widget.sesion.nombreZona(c['zona_id'] as String)}\nHermanos ${c['hermanos']} · Amigos ${c['amigos']} · Niños ${c['ninos']}'),
+                '${dias[c['dia_semana'] as int]} ${c['fecha']} · ${widget.sesion.nombreZona(c['zona_id'] as String)}\nHermanos ${c['hermanos']} · Amigos ${c['amigos']} · Niños ${c['ninos']}',
+                casa: anilloDe(c['casa'])),
           for (final p in personas)
             PuntoMapa(LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()), Colores.amigos,
                 'Amigo · ${p['nombre']}',
-                [widget.sesion.nombreZona(p['zona_id'] as String), if (p['enfermo'] == true) 'Enfermo', if (p['pide_oracion'] == true) 'Pide oración'].join(' · ')),
+                [widget.sesion.nombreZona(p['zona_id'] as String), if (p['enfermo'] == true) 'Enfermo', if (p['pide_oracion'] == true) 'Pide oración'].join(' · '),
+                casa: anilloDe(p['casa'])),
           for (final h in hogares)
-            PuntoMapa(LatLng((h['lat'] as num).toDouble(), (h['lon'] as num).toDouble()), Colores.vis, 'Hogar VIS · ${h['familia']}',
+            PuntoMapa(LatLng((h['lat'] as num).toDouble(), (h['lon'] as num).toDouble()), Colores.vis, 'Hogar BIS · ${h['familia']}',
                 [
                   '${(h['personas'] as List).length} integrantes',
                   widget.sesion.nombreZona(h['zona_id'] as String),
                   if ((h['personas'] as List).any((m) => m['enfermo'] == true)) 'Hay enfermos',
                   if (h['pide_oracion'] == true || (h['personas'] as List).any((m) => m['pide_oracion'] == true)) 'Pide oración',
-                ].join(' · ')),
+                ].join(' · '),
+                casa: anilloDe(h['casa'])),
         ];
         _cargando = false;
         _error = null;
@@ -94,6 +100,11 @@ class _PantallaMapaState extends State<PantallaMapa> {
     final activas = manzanas.where((m) => m.activa).length;
     return Scaffold(
       appBar: AppBar(title: const Text('Mapa de mi zona'), actions: [
+        IconButton(
+          tooltip: _satelite ? 'Ver mapa' : 'Ver satélite',
+          icon: Icon(_satelite ? Icons.map : Icons.satellite_alt),
+          onPressed: () => setState(() => _satelite = !_satelite),
+        ),
         const Padding(padding: EdgeInsets.only(right: 12), child: Chip(avatar: Icon(Icons.sensors, size: 16), label: Text('En vivo'))),
       ]),
       body: Column(children: [
@@ -104,13 +115,29 @@ class _PantallaMapaState extends State<PantallaMapa> {
             Text('Manzanas alcanzadas este año: $alcanzadas de $activas · Puntos: ${_puntos.length}',
                 style: const TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            const Wrap(spacing: 14, runSpacing: 6, children: [
-              _Leyenda(verde, 'Alcanzada', cuadro: true),
-              _Leyenda(rojo, 'Sin predicar', cuadro: true),
-              _Leyenda(Colores.cultos, 'Culto'),
-              _Leyenda(Colores.vis, 'Hogar VIS'),
-              _Leyenda(Colores.amigos, 'Amigo'),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Avance'), icon: Icon(Icons.check_circle_outline)),
+                ButtonSegment(value: true, label: Text('Por zona'), icon: Icon(Icons.layers)),
+              ],
+              selected: {_porZona},
+              onSelectionChanged: (v) => setState(() => _porZona = v.first),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 14, runSpacing: 6, children: [
+              if (_porZona)
+                for (final z in zonas)
+                  _Leyenda(colorHex(z.color), '${z.nombre}: ${manzanas.where((m) => m.activa && m.zonaId == z.id).length} manzanas', cuadro: true)
+              else ...const [
+                _Leyenda(verde, 'Alcanzada', cuadro: true),
+                _Leyenda(rojo, 'Sin predicar', cuadro: true),
+              ],
+              const _Leyenda(Colores.cultos, 'Casa con culto', cuadro: true),
+              const _Leyenda(Colores.vis, 'Hogar BIS', cuadro: true),
+              const _Leyenda(Colores.amigos, 'Casa de amigo', cuadro: true),
             ]),
+            const SizedBox(height: 4),
+            const Text('Acérquese con dos dedos para ver el cuadrito de cada casa.', style: TextStyle(fontSize: 12, color: Color(0xFF64708A))),
           ]),
         ),
         Expanded(
@@ -118,7 +145,7 @@ class _PantallaMapaState extends State<PantallaMapa> {
               ? const Center(child: CircularProgressIndicator())
               : Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: LayoutBuilder(builder: (_, c) => MapaBase(zonas: zonas, manzanas: manzanas, alcanzadas: _alcanzadas, puntos: _puntos, alto: c.maxHeight)),
+                  child: LayoutBuilder(builder: (_, c) => MapaBase(zonas: zonas, manzanas: manzanas, alcanzadas: _alcanzadas, puntos: _puntos, alto: c.maxHeight, satelite: _satelite, porZona: _porZona)),
                 ),
         ),
       ]),

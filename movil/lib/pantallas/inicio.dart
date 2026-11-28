@@ -114,7 +114,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     child: Row(children: [
                       _Dato(v((x) => x.avance, '%'), 'Manzanas', Colores.evangelismo),
                       _Dato(v((x) => x.cultos), 'Cultos', Colores.cultos),
-                      _Dato(v((x) => x.hogares), 'Hogares VIS', Colores.vis),
+                      _Dato(v((x) => x.hogares), 'Hogares BIS', Colores.vis),
                     ]),
                   );
                 },
@@ -128,7 +128,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
               Row(children: [
                 _Mosaico(Icons.home, 'Culto en casa', 'Miércoles y viernes', Colores.cultos, () => _ir(FormularioCulto(sesion: s))),
                 const SizedBox(width: 12),
-                _Mosaico(Icons.family_restroom, 'Hogar VIS', 'La familia completa', Colores.vis, () => _ir(FormularioHogar(sesion: s))),
+                _Mosaico(Icons.family_restroom, 'Hogar BIS', 'La familia completa', Colores.vis, () => _ir(FormularioHogar(sesion: s))),
               ]),
               const SizedBox(height: 12),
               Row(children: [
