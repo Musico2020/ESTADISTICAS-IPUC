@@ -210,6 +210,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
                   campo('familia', 'Familia', icono: Icons.family_restroom, ayuda: 'Ej: Familia Pérez Gómez'),
                   SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: (z) => setState(() { _zona = z; _errores.remove('zona'); })),
                   campo('direccion', 'Dirección', icono: Icons.place, ayuda: 'Ej: Calle 17 # 20-15'),
+                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, alUbicar: (p) => _ubicar(p, null)),
                   campo('telefono', 'Teléfono del hogar (opcional)', teclado: TextInputType.phone, icono: Icons.phone),
                   campo('atendio', 'Quién recibió la visita (opcional)', ayuda: 'Ej: la abuela, señora Carmen'),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),

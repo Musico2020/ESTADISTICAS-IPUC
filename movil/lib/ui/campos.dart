@@ -361,3 +361,51 @@ Future<(LatLng?, int?, String?)> ubicacionActual() async {
 void avisar(BuildContext context, String texto, {bool error = false}) => ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(texto), backgroundColor: error ? Colors.red.shade700 : const Color(0xFF0B1B3F)),
     );
+
+/// Botón que busca en el mapa la dirección escrita, para cuando no se está en la casa o el GPS falla.
+class BotonDireccion extends StatefulWidget {
+  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar});
+  final TextEditingController direccion;
+  final Future<({LatLng? punto, String mensaje})> Function(String) buscar;
+  final void Function(LatLng) alUbicar;
+  @override
+  State<BotonDireccion> createState() => _BotonDireccionState();
+}
+
+class _BotonDireccionState extends State<BotonDireccion> {
+  bool _buscando = false;
+  String? _mensaje;
+  bool _bien = false;
+
+  Future<void> _ubicar() async {
+    final texto = widget.direccion.text.trim();
+    if (texto.isEmpty) {
+      setState(() { _mensaje = 'Escriba primero la dirección.'; _bien = false; });
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() { _buscando = true; _mensaje = null; });
+    try {
+      final r = await widget.buscar(texto);
+      if (!mounted) return;
+      if (r.punto != null) widget.alUbicar(r.punto!);
+      setState(() { _mensaje = r.mensaje; _bien = r.punto != null; });
+    } catch (_) {
+      if (mounted) setState(() { _mensaje = 'Sin conexión. Intente de nuevo o marque la casa tocando el mapa.'; _bien = false; });
+    }
+    if (mounted) setState(() => _buscando = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          OutlinedButton.icon(
+            onPressed: _buscando ? null : _ubicar,
+            icon: const Icon(Icons.travel_explore),
+            label: Text(_buscando ? 'Buscando...' : 'Ubicar esta dirección'),
+          ),
+          if (_mensaje != null) Aviso(_mensaje!, bien: _bien),
+        ]),
+      );
+}

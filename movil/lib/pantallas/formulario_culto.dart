@@ -109,6 +109,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
                   SelectorFecha(etiqueta: 'Fecha del culto', valor: _fecha, error: _errores['fecha'], alCambiar: (f) => setState(() { _fecha = f; _errores.remove('fecha'); })),
                   SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: (z) => setState(() { _zona = z; _errores.remove('zona'); })),
                   Campo('Dirección de la casa', _direccion, icono: Icons.place, error: _errores['direccion'], ayuda: 'Ej: Calle 18B # 19-30', alCambiar: () => _quitar('direccion')),
+                  BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, alUbicar: (p) => _ubicar(p, null)),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
                   MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null)),
                   if (_aviso != null) Aviso(_aviso!, bien: false),

@@ -106,6 +106,7 @@ class _FormularioPersonaState extends State<FormularioPersona> {
                 ]),
                 Seccion('Ubicación', icono: Icons.place, detalle: 'Opcional', [
                   campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15'),
+                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, alUbicar: _ubicar),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, alTocar: _usarGps, opcional: true),
                   MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: _ubicar, alto: 240),
                 ]),

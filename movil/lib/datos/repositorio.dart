@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:latlong2/latlong.dart';
 
 import 'modelos.dart';
@@ -8,8 +11,27 @@ import 'reglas.dart';
 /// Todo el acceso a Supabase. Las reglas de acceso (RLS) las aplica la base de datos:
 /// cada consulta solo devuelve lo que el usuario puede ver.
 class Repositorio {
-  Repositorio(this.db);
+  Repositorio(this.db, {this.sitio = const String.fromEnvironment('SITIO_URL', defaultValue: 'https://evangelismo-ipuc.vercel.app')});
   final SupabaseClient db;
+  /// Sitio web: ubica direcciones escritas con las vías del mapa (ruta /api/ubicar-direccion).
+  final String sitio;
+
+  /// Busca en el mapa una dirección escrita ("Calle 17A # 21-59"). Devuelve el punto frente a la casa
+  /// y cómo se leyó la dirección, o el mensaje de error para mostrar.
+  Future<({LatLng? punto, String mensaje})> ubicarDireccion(String texto) async {
+    final token = db.auth.currentSession?.accessToken;
+    final cliente = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final pedido = await cliente.getUrl(Uri.parse('$sitio/api/ubicar-direccion').replace(queryParameters: {'texto': texto}));
+      if (token != null) pedido.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      final respuesta = await pedido.close();
+      final datos = jsonDecode(await respuesta.transform(utf8.decoder).join()) as Map<String, dynamic>;
+      if (respuesta.statusCode != 200) return (punto: null, mensaje: (datos['error'] as String?) ?? 'No se pudo ubicar la dirección.');
+      return (punto: LatLng((datos['lat'] as num).toDouble(), (datos['lon'] as num).toDouble()), mensaje: 'Ubicada como «${datos['leida']}». Revise que la casa marcada sea la correcta.');
+    } finally {
+      cliente.close();
+    }
+  }
 
   Future<void> ingresar(String usuario, String clave) =>
       db.auth.signInWithPassword(email: aCorreo(usuario), password: clave);

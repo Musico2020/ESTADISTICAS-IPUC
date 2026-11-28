@@ -50,6 +50,11 @@ void main() {
     );
     expect((await lider.hogares(soloConUbicacion: false)).where((h) => h['familia'] == '$marca sin permiso'), isEmpty);
 
+    // Una dirección escrita se ubica en el mapa (sitio web publicado) y otra sin sentido no.
+    final porDireccion = await lider.ubicarDireccion('Calle 16A # 20-85');
+    expect(porDireccion.punto, isNotNull);
+    expect((await lider.ubicarDireccion('Casa del hermano Lázaro')).punto, isNull);
+
     // La base de datos detecta la casa en el punto y la guarda con el culto.
     final casa = await lider.casaEn(centro);
     expect(casa.contorno, isNotNull);
