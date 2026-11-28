@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Crosshair, Save, AlertCircle, User, Phone, Layers, CheckCircle2, Home } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import CampoDireccion from "@/components/ui/CampoDireccion";
 import { TEXTO_FUENTE, useCasa } from "@/lib/mapa/casa";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Paso, SiNo } from "@/components/ui/Controles";
@@ -105,7 +106,8 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
 
       <section className="tarjeta pila">
         <Paso numero={2} titulo="Ubicación" detalle="Opcional" />
-        {texto("direccion", "Dirección", { ayuda: "Ej: Calle 17 # 20-15" })}
+        <CampoDireccion etiqueta="Dirección" ayuda="Ej: Calle 17 # 20-15" valor={d.direccion} error={errores.direccion}
+          alCambiar={(v) => poner("direccion", v)} alUbicar={ubicar} />
         <div className="ubicacion">
           <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} casa={casa?.geometria} alElegir={ubicar} />
           <div className="pila" style={{ gap: 10 }}>

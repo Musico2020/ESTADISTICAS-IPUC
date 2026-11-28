@@ -66,3 +66,14 @@ describe("ubicarDirecciones", () => {
     expect(ubicarDirecciones("Calle 99 # 20-10", vias, manzanas).manzanas).toEqual([]);
   });
 });
+
+describe("puntoDeDireccion", () => {
+  it("devuelve un punto dentro de la manzana de la dirección", async () => {
+    const { puntoDeDireccion } = await import("./direccion");
+    const r = puntoDeDireccion("Calle 10 # 21-50", vias, manzanas);
+    expect(r).not.toBeNull();
+    expect(turf.booleanPointInPolygon([r!.lon, r!.lat], manzanas[1].geometria)).toBe(true);
+    expect(r!.leida).toBe("calle 10 # 21-50");
+    expect(puntoDeDireccion("Una", vias, manzanas)).toBeNull();
+  });
+});

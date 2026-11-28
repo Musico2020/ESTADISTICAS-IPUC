@@ -20,4 +20,4 @@ export async function proxy(request: NextRequest) {
   return respuesta;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|api/mantener-activo|revision.html|logo-ipuc.png|icono-ipuc.png|icon.png).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|api/mantener-activo|api/ubicar-direccion|revision.html|logo-ipuc.png|icono-ipuc.png|icon.png).*)"] };

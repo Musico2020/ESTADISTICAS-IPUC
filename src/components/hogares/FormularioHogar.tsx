@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Crosshair, Save, AlertCircle, Phone, Layers, CheckCircle2, UserPlus, Trash2, ShieldCheck, Users, Home, Baby } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import CampoDireccion from "@/components/ui/CampoDireccion";
 import { TEXTO_FUENTE, useCasa } from "@/lib/mapa/casa";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Paso, SiNo } from "@/components/ui/Controles";
@@ -110,9 +111,8 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
               <input name="atendio" placeholder="Ej: la abuela, señora Carmen" value={d.atendio} onChange={(e) => poner("atendio", e.target.value)} />
             </Campo>
           </div>
-          <Campo etiqueta="Dirección" error={errores.direccion}>
-            <input name="direccion" placeholder="Ej: Calle 17 # 20-15" value={d.direccion} onChange={(e) => poner("direccion", e.target.value)} />
-          </Campo>
+          <CampoDireccion etiqueta="Dirección" ayuda="Ej: Calle 17 # 20-15" valor={d.direccion} error={errores.direccion}
+            alCambiar={(v) => poner("direccion", v)} alUbicar={(lat, lon) => ubicar(lat, lon)} />
           <div className="ubicacion">
             <MapaPuntosDinamico zonas={zonas} sectores={sectores} marcador={marcador} casa={casa?.geometria} alElegir={(lat, lon) => ubicar(lat, lon)} />
             <div className="pila" style={{ gap: 10 }}>

@@ -627,3 +627,9 @@ td.numero { font-weight: 700; }
 /* Ficha del niño dentro del integrante del hogar */
 .ficha-nino { border: 1.5px dashed color-mix(in srgb, var(--c-vis) 45%, transparent); background: color-mix(in srgb, var(--c-vis) 6%, var(--superficie)); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ficha-nino-titulo { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 0.86rem; color: var(--c-vis); }
+
+/* Dirección con botón para ubicarla en el mapa */
+.campo-direccion { display: flex; gap: 8px; flex-wrap: wrap; }
+.campo-direccion input { flex: 1 1 240px; }
+.campo-direccion .boton { min-height: 46px; flex: 0 0 auto; }
+@media (max-width: 520px) { .campo-direccion .boton { flex: 1 1 100%; } }

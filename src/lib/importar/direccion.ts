@@ -142,6 +142,27 @@ export function ubicarDirecciones(texto: string, vias: Via[], manzanas: ManzanaG
   return resultado;
 }
 
+/**
+ * El punto de una sola dirección escrita en un formulario, ya metido en la manzana (unos 6 m adentro
+ * desde el borde más cercano a la calle) para que la base de datos encuentre la casa en ese lote.
+ */
+export function puntoDeDireccion(texto: string, vias: Via[], manzanas: ManzanaGeo[]): { lat: number; lon: number; leida: string } | null {
+  const u = ubicarDirecciones(texto, vias, manzanas);
+  if (!u.puntos.length) return null;
+  const punto = u.puntos[0];
+  const manzana = manzanas.find((m) => m.id === u.manzanas[0]);
+  if (!manzana) return null;
+  const borde = turf.polygonToLine(turf.feature(manzana.geometria));
+  const lineas = borde.type === "FeatureCollection" ? borde.features : [borde];
+  const enBorde = lineas
+    .map((l) => turf.nearestPointOnLine(l as Feature<LineString>, punto, { units: "meters" }))
+    .sort((a, b) => (a.properties.dist ?? 0) - (b.properties.dist ?? 0))[0];
+  const centro = turf.centroid(turf.feature(manzana.geometria));
+  const adentro = turf.destination(enBorde, 0.006, turf.bearing(enBorde, centro));
+  const [lon, lat] = adentro.geometry.coordinates;
+  return { lat, lon, leida: u.leidas[0] };
+}
+
 /** Convierte las vías del archivo de Overpass en líneas con nombre. */
 export function viasDeOverpass(datos: { elements: { type: string; tags?: { name?: string }; geometry?: { lat: number; lon: number }[] }[] }): Via[] {
   return datos.elements
