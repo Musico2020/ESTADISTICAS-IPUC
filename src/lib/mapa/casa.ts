@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import type { Polygon } from "geojson";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 
-export type CasaDetectada = { geometria: Polygon; fuente: "microsoft" | "osm" | "estimada" };
+export type CasaDetectada = { geometria: Polygon; fuente: "microsoft" | "osm" | "recortada" | "estimada" };
 
 export const TEXTO_FUENTE: Record<CasaDetectada["fuente"], string> = {
   microsoft: "Casa detectada en la imagen satelital",
   osm: "Casa detectada en el mapa",
+  recortada: "Casa detectada en la imagen satelital (lote de la casa)",
   estimada: "No hay casa dibujada aquí: se marca el lote aproximado",
 };
 

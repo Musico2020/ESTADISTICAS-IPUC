@@ -1,7 +1,6 @@
 // Carga los contornos de casas del barrio en la tabla edificios.
 // Fuentes: data/edificios-microsoft.json (Microsoft Global ML Building Footprints, detectadas por satélite, licencia ODbL)
-// y data/edificios-osm.json (OpenStreetMap, ODbL). Se toman las de Microsoft y las de OSM que no se repiten con ellas,
-// solo las que quedan dentro de las zonas (con 40 m de margen). Se puede ejecutar de nuevo: reemplaza lo cargado.
+// y data/edificios-osm.json (OpenStreetMap, ODbL), solo las que quedan dentro de las zonas (con 40 m de margen). Se puede ejecutar de nuevo: reemplaza lo cargado.
 import fs from "node:fs";
 import dotenv from "dotenv";
 import * as turf from "@turf/turf";
@@ -24,12 +23,9 @@ const osm = JSON.parse(fs.readFileSync("data/edificios-osm.json", "utf8")).eleme
   .filter((w) => w.geometry?.length >= 3)
   .map((w) => turf.polygon([cerrar(w.geometry.map((p) => [p.lon, p.lat]))])).filter(dentro);
 
-// Una casa de OSM se descarta si su centro cae dentro de una de Microsoft (es la misma casa).
-const indice = turf.featureCollection(microsoft);
-const osmNuevas = osm.filter((o) => {
-  const c = turf.centroid(o);
-  return !indice.features.some((m) => turf.booleanPointInPolygon(c, m));
-});
+// Se cargan todas: OSM dibuja casa por casa, mientras que Microsoft a veces junta varias casas pegadas.
+// casa_en prefiere la de OSM y recorta las figuras grandes de Microsoft a un solo lote.
+const osmNuevas = osm;
 
 const wkt = (pol) => `SRID=4326;POLYGON((${pol.geometry.coordinates[0].map(([x, y]) => `${x.toFixed(7)} ${y.toFixed(7)}`).join(",")}))`;
 const filas = [
