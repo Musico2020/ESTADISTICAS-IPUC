@@ -42,6 +42,14 @@ void main() {
   });
 
   group('números y textos', () {
+    test('la dirección se ubica sola solo sin punto marcado y si cambió el texto', () {
+      expect(debeUbicarSolo(texto: 'Calle 17 # 20-15', hayPunto: false, ultimoBuscado: null), isTrue);
+      expect(debeUbicarSolo(texto: 'Calle 17 # 20-15', hayPunto: true, ultimoBuscado: null), isFalse);
+      expect(debeUbicarSolo(texto: 'Calle 17 # 20-15 ', hayPunto: false, ultimoBuscado: 'Calle 17 # 20-15'), isFalse);
+      expect(debeUbicarSolo(texto: 'Calle', hayPunto: false, ultimoBuscado: null), isFalse);
+      expect(debeUbicarSolo(texto: 'Cl 1', hayPunto: false, ultimoBuscado: null), isFalse);
+    });
+
     test('pesos acepta puntos de miles y rechaza decimales', () {
       expect(pesos('50.000'), 50000);
       expect(pesos('\$ 1.250.000'), 1250000);

@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/modelos.dart';
+import '../datos/reglas.dart';
 
 /// Campo de texto con su mensaje de error. Los errores se quitan al escribir (ver alCambiar del formulario).
 class Campo extends StatelessWidget {
-  const Campo(this.etiqueta, this.control, {super.key, this.error, this.numero = false, this.lineas = 1, this.ayuda, this.alCambiar, this.teclado, this.icono});
+  const Campo(this.etiqueta, this.control, {super.key, this.error, this.numero = false, this.lineas = 1, this.ayuda, this.alCambiar, this.teclado, this.icono, this.foco});
   final String etiqueta;
   final TextEditingController control;
   final String? error;
@@ -17,12 +20,14 @@ class Campo extends StatelessWidget {
   final VoidCallback? alCambiar;
   final TextInputType? teclado;
   final IconData? icono;
+  final FocusNode? foco;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextField(
           controller: control,
+          focusNode: foco,
           keyboardType: teclado ?? (numero ? TextInputType.number : (lineas > 1 ? TextInputType.multiline : TextInputType.text)),
           textCapitalization: numero || teclado == TextInputType.phone ? TextCapitalization.none : TextCapitalization.sentences,
           maxLines: lineas,
@@ -362,12 +367,17 @@ void avisar(BuildContext context, String texto, {bool error = false}) => Scaffol
       SnackBar(content: Text(texto), backgroundColor: error ? Colors.red.shade700 : const Color(0xFF0B1B3F)),
     );
 
-/// Botón que busca en el mapa la dirección escrita, para cuando no se está en la casa o el GPS falla.
+/// Busca en el mapa la dirección escrita. Sola, 1,5 s después de dejar de escribir o al salir del campo,
+/// si todavía no hay punto marcado. El botón siempre busca y mueve el punto.
 class BotonDireccion extends StatefulWidget {
-  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar});
+  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar, this.hayPunto = false, this.foco});
   final TextEditingController direccion;
   final Future<({LatLng? punto, String mensaje})> Function(String) buscar;
   final void Function(LatLng) alUbicar;
+  /// Ya hay un punto (GPS, mapa o búsqueda anterior): la búsqueda sola no lo mueve.
+  final bool hayPunto;
+  /// Foco del campo de la dirección, para buscar al pasar al campo siguiente.
+  final FocusNode? foco;
   @override
   State<BotonDireccion> createState() => _BotonDireccionState();
 }
@@ -376,6 +386,40 @@ class _BotonDireccionState extends State<BotonDireccion> {
   bool _buscando = false;
   String? _mensaje;
   bool _bien = false;
+  Timer? _espera;
+  String? _ultimo;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.direccion.addListener(_alEscribir);
+    widget.foco?.addListener(_alCambiarFoco);
+  }
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    widget.direccion.removeListener(_alEscribir);
+    widget.foco?.removeListener(_alCambiarFoco);
+    super.dispose();
+  }
+
+  void _alEscribir() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 1500), _sola);
+  }
+
+  void _alCambiarFoco() {
+    if (widget.foco!.hasFocus) return;
+    _espera?.cancel();
+    _sola();
+  }
+
+  void _sola() {
+    final texto = widget.direccion.text.trim();
+    if (!mounted || _buscando || !debeUbicarSolo(texto: texto, hayPunto: widget.hayPunto, ultimoBuscado: _ultimo)) return;
+    _buscar(texto, sola: true);
+  }
 
   Future<void> _ubicar() async {
     final texto = widget.direccion.text.trim();
@@ -384,14 +428,21 @@ class _BotonDireccionState extends State<BotonDireccion> {
       return;
     }
     FocusScope.of(context).unfocus();
+    await _buscar(texto, sola: false);
+  }
+
+  Future<void> _buscar(String texto, {required bool sola}) async {
+    _espera?.cancel();
+    _ultimo = texto;
     setState(() { _buscando = true; _mensaje = null; });
     try {
       final r = await widget.buscar(texto);
       if (!mounted) return;
-      if (r.punto != null) widget.alUbicar(r.punto!);
+      // Si mientras buscaba se marcó el punto con el GPS o el mapa, la búsqueda sola no lo mueve.
+      if (r.punto != null && !(sola && widget.hayPunto)) widget.alUbicar(r.punto!);
       setState(() { _mensaje = r.mensaje; _bien = r.punto != null; });
     } catch (_) {
-      if (mounted) setState(() { _mensaje = 'Sin conexión. Intente de nuevo o marque la casa tocando el mapa.'; _bien = false; });
+      if (mounted) setState(() { _mensaje = 'No se pudo buscar la dirección. Revise el internet.'; _bien = false; });
     }
     if (mounted) setState(() => _buscando = false);
   }

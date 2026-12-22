@@ -22,6 +22,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
   final _integrantes = <Integrante>[Integrante()];
   final _textos = <Map<String, TextEditingController>>[_controles()];
   late String? _zona = widget.sesion.perfil.zonaId;
+  final _focoDireccion = FocusNode();
   LatLng? _ubicacion;
   int? _precision;
   bool _oracion = false;
@@ -32,6 +33,12 @@ class _FormularioHogarState extends State<FormularioHogar> {
   Map<String, String> _errores = {};
 
   static Map<String, TextEditingController> _controles() => {for (final k in ['nombre', 'edad', 'telefono', 'peticion', 'colegio', 'grado', 'salud', 'talla']) k: TextEditingController()};
+
+  @override
+  void dispose() {
+    _focoDireccion.dispose();
+    super.dispose();
+  }
 
   String _t(String k) => _c[k]!.text.trim();
   void _quitar(String c) => setState(() => _errores = {..._errores}..remove(c));
@@ -193,8 +200,8 @@ class _FormularioHogarState extends State<FormularioHogar> {
     final s = widget.sesion;
     _sincronizar();
     final menores = _integrantes.where((i) => i.esMenor).length;
-    Campo campo(String k, String etiqueta, {int lineas = 1, String? ayuda, TextInputType? teclado, IconData? icono}) =>
-        Campo(etiqueta, _c[k]!, lineas: lineas, ayuda: ayuda, teclado: teclado, icono: icono, error: _errores[k], alCambiar: () => _quitar(k));
+    Campo campo(String k, String etiqueta, {int lineas = 1, String? ayuda, TextInputType? teclado, IconData? icono, FocusNode? foco}) =>
+        Campo(etiqueta, _c[k]!, lineas: lineas, ayuda: ayuda, teclado: teclado, icono: icono, foco: foco, error: _errores[k], alCambiar: () => _quitar(k));
     final camposIntegrantes = {'integrantes', for (var n = 0; n < _integrantes.length; n++) for (final c in ['nombre', 'edad', 'parentesco', 'telefono', 'peticion']) 'i$n.$c'};
     return ConSeccion(
       Colores.vis,
@@ -209,8 +216,8 @@ class _FormularioHogarState extends State<FormularioHogar> {
                 Seccion('El hogar', icono: Icons.home, detalle: 'La casa que se visitó', [
                   campo('familia', 'Familia', icono: Icons.family_restroom, ayuda: 'Ej: Familia Pérez Gómez'),
                   SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: (z) => setState(() { _zona = z; _errores.remove('zona'); })),
-                  campo('direccion', 'Dirección', icono: Icons.place, ayuda: 'Ej: Calle 17 # 20-15'),
-                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, alUbicar: (p) => _ubicar(p, null)),
+                  campo('direccion', 'Dirección', icono: Icons.place, ayuda: 'Ej: Calle 17 # 20-15', foco: _focoDireccion),
+                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, alUbicar: (p) => _ubicar(p, null)),
                   campo('telefono', 'Teléfono del hogar (opcional)', teclado: TextInputType.phone, icono: Icons.phone),
                   campo('atendio', 'Quién recibió la visita (opcional)', ayuda: 'Ej: la abuela, señora Carmen'),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),

@@ -231,3 +231,10 @@ const estadosSeguimiento = {
   'congregado': 'Ya se congrega',
   'sin_contacto': 'Sin contacto',
 };
+
+/// Si la app debe buscar sola la dirección escrita: no hay punto marcado (GPS o mapa),
+/// el texto parece una dirección (5 letras o más, con algún número) y no es lo último que buscó.
+bool debeUbicarSolo({required String texto, required bool hayPunto, required String? ultimoBuscado}) {
+  final t = texto.trim();
+  return !hayPunto && t.length >= 5 && RegExp(r'\d').hasMatch(t) && t != ultimoBuscado?.trim();
+}

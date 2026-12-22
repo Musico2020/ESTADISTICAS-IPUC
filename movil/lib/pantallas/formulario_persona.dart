@@ -19,6 +19,7 @@ class FormularioPersona extends StatefulWidget {
 class _FormularioPersonaState extends State<FormularioPersona> {
   final _c = {for (final k in ['nombre', 'edad', 'telefono', 'familia', 'direccion', 'calamidad', 'peticion', 'notas']) k: TextEditingController()};
   late String? _zona = widget.sesion.perfil.zonaId;
+  final _focoDireccion = FocusNode();
   LatLng? _ubicacion;
   bool _enfermo = false;
   bool _oracion = false;
@@ -27,6 +28,12 @@ class _FormularioPersonaState extends State<FormularioPersona> {
   bool _gps = false;
   bool _enviando = false;
   Map<String, String> _errores = {};
+
+  @override
+  void dispose() {
+    _focoDireccion.dispose();
+    super.dispose();
+  }
 
   String _t(String k) => _c[k]!.text.trim();
   void _quitar(String c) => setState(() => _errores = {..._errores}..remove(c));
@@ -85,8 +92,8 @@ class _FormularioPersonaState extends State<FormularioPersona> {
   @override
   Widget build(BuildContext context) {
     final s = widget.sesion;
-    Campo campo(String k, String etiqueta, {bool numero = false, int lineas = 1, String? ayuda, TextInputType? teclado, IconData? icono}) =>
-        Campo(etiqueta, _c[k]!, numero: numero, lineas: lineas, ayuda: ayuda, teclado: teclado, icono: icono, error: _errores[k], alCambiar: () => _quitar(k));
+    Campo campo(String k, String etiqueta, {bool numero = false, int lineas = 1, String? ayuda, TextInputType? teclado, IconData? icono, FocusNode? foco}) =>
+        Campo(etiqueta, _c[k]!, numero: numero, lineas: lineas, ayuda: ayuda, teclado: teclado, icono: icono, foco: foco, error: _errores[k], alCambiar: () => _quitar(k));
     return ConSeccion(
       Colores.amigos,
       FormularioPorPasos(
@@ -105,8 +112,8 @@ class _FormularioPersonaState extends State<FormularioPersona> {
                   campo('familia', 'Familia (opcional)', lineas: 2),
                 ]),
                 Seccion('Ubicación', icono: Icons.place, detalle: 'Opcional', [
-                  campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15'),
-                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, alUbicar: _ubicar),
+                  campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15', foco: _focoDireccion),
+                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, alUbicar: _ubicar),
                   BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, alTocar: _usarGps, opcional: true),
                   MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: _ubicar, alto: 240),
                 ]),
