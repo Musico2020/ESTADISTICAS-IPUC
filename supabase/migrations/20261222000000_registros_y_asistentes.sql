@@ -52,6 +52,25 @@ begin
 end $$;
 create trigger cultos_sin_nombre before insert on cultos for each row execute function cultos_sin_nombre();
 
+-- La web anterior (pestañas abiertas) y un update directo cambian hermanos o amigos sin tocar los sin nombre:
+-- se recalculan con los nombres guardados para que la próxima corrección no devuelva el total viejo.
+-- guardar_culto se salta esto: fija los contadores él mismo y cambia la lista después de su update,
+-- así que aquí contaría la lista vieja. Saltarlo solo deja de mantener un contador que el cliente ya puede escribir.
+-- security definer solo para contar los nombres del mismo culto sin depender de lo que el usuario alcanza a leer.
+create function cultos_sin_nombre_corregir() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(current_setting('ipuc.guardar_culto', true), '') = 'on' then return new; end if;
+  if new.hermanos is distinct from old.hermanos and new.hermanos_sin_nombre is not distinct from old.hermanos_sin_nombre then
+    new.hermanos_sin_nombre := greatest(new.hermanos - (select count(*) from culto_asistentes where culto_id = new.id and tipo = 'hermano'), 0);
+  end if;
+  if new.amigos is distinct from old.amigos and new.amigos_sin_nombre is not distinct from old.amigos_sin_nombre then
+    new.amigos_sin_nombre := greatest(new.amigos - (select count(*) from culto_asistentes where culto_id = new.id and tipo = 'amigo'), 0);
+  end if;
+  return new;
+end $$;
+create trigger cultos_sin_nombre_corregir before update of hermanos, amigos on cultos
+  for each row execute function cultos_sin_nombre_corregir();
+
 create table culto_asistentes (
   id uuid primary key default gen_random_uuid(),
   culto_id uuid not null references cultos(id) on delete cascade,
@@ -76,17 +95,18 @@ create policy culto_asistentes_borrar on culto_asistentes for delete to authenti
   using (exists (select 1 from cultos c where c.id = culto_id and puede_corregir(c.zona_id, c.creado_por)));
 
 -- 4. Guarda el culto con su lista de asistentes en una sola transacción. Sin id crea; con id corrige.
---    p_asistentes null deja la lista guardada como está (la web corrige sin tocar los nombres).
+--    Sin lista (null o el jsonb null) deja la lista guardada como está (la web corrige sin tocar los nombres).
 --    security invoker: se aplican las mismas reglas que en un insert o update directo.
 create function guardar_culto(p_culto jsonb, p_asistentes jsonb) returns uuid
 language plpgsql security invoker set search_path = public as $$
 declare
   v_id uuid := nullif(p_culto->>'id', '')::uuid;
+  v_lista boolean := coalesce(jsonb_typeof(p_asistentes) = 'array', false);
   v_h int := 0; v_a int := 0;
   v_hs int := coalesce((p_culto->>'hermanos_sin_nombre')::int, 0);
   v_as int := coalesce((p_culto->>'amigos_sin_nombre')::int, 0);
 begin
-  if p_asistentes is not null then
+  if v_lista then
     select count(*) filter (where a->>'tipo' = 'hermano'), count(*) filter (where a->>'tipo' = 'amigo') into v_h, v_a
     from jsonb_array_elements(p_asistentes) a;
   elsif v_id is not null then
@@ -104,6 +124,9 @@ begin
             nullif(trim(p_culto->>'observaciones'), ''))
     returning id into v_id;
   else
+    -- Los contadores ya salen cuadrados de aquí; el trigger cultos_sin_nombre_corregir no debe recalcularlos
+    -- con la lista vieja (la nueva se guarda después).
+    perform set_config('ipuc.guardar_culto', 'on', true);
     update cultos set zona_id = (p_culto->>'zona_id')::uuid, fecha = (p_culto->>'fecha')::date, direccion = p_culto->>'direccion',
       dueno_casa = nullif(trim(p_culto->>'dueno_casa'), ''), lat = (p_culto->>'lat')::float8, lon = (p_culto->>'lon')::float8,
       precision_m = round((p_culto->>'precision_m')::numeric)::int, hermanos = v_h + v_hs, amigos = v_a + v_as,
@@ -112,9 +135,10 @@ begin
       se_oro_enfermos = coalesce((p_culto->>'se_oro_enfermos')::bool, false), observaciones = nullif(trim(p_culto->>'observaciones'), '')
     where id = v_id;
     if not found then raise exception 'No tiene permiso para corregir este culto' using errcode = '42501'; end if;
+    perform set_config('ipuc.guardar_culto', '', true);
   end if;
 
-  if p_asistentes is not null then
+  if v_lista then
     delete from culto_asistentes where culto_id = v_id;
     insert into culto_asistentes (culto_id, tipo, nombre, telefono)
     select v_id, a->>'tipo', trim(a->>'nombre'), nullif(trim(a->>'telefono'), '') from jsonb_array_elements(p_asistentes) a;
@@ -133,6 +157,13 @@ begin
   return new;
 end $$;
 create trigger personas_zona after update of zona_id on personas for each row execute function personas_zona();
+
+-- 5c. Registros en la app escucha las jornadas en tiempo real, como ya pasa con cultos, personas y hogares.
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'reportes') then
+    alter publication supabase_realtime add table reportes;
+  end if;
+end $$;
 
 -- 5b. guardar_hogar borra primero los integrantes quitados y después corrige el hogar,
 --     para poder quitar un menor y la autorización en el mismo guardado.

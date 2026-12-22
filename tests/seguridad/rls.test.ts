@@ -456,6 +456,30 @@ describe("registros en la app: editable, asistentes y arreglos", () => {
     expect((await c1.from("reportes").select("editable").eq("id", reporteZ1).single()).data).toEqual({ editable: true });
     for (const t of ["hogares", "personas"]) expect((await lider.c.from(t).select("id,editable").limit(1)).error).toBeNull();
   });
+  it("un update directo de los totales (web anterior) recalcula los sin nombre con los nombres guardados", async () => {
+    const r = await lider.c.rpc("guardar_culto", { p_culto: culto(z1, { direccion: "CASA-TOTALES" }), p_asistentes: asistentes });
+    expect(r.error).toBeNull();
+    // 1 hermano y 1 amigo con nombre: el total nuevo menos los nombres, nunca negativo.
+    const directo = await lider.c.from("cultos").update({ hermanos: 7, amigos: 0 }).eq("id", r.data)
+      .select("hermanos,amigos,hermanos_sin_nombre,amigos_sin_nombre");
+    expect(directo.data).toEqual([{ hermanos: 7, amigos: 0, hermanos_sin_nombre: 6, amigos_sin_nombre: 0 }]);
+    // Si el update trae también el contador, se respeta lo enviado.
+    const ambos = await lider.c.from("cultos").update({ amigos: 4, amigos_sin_nombre: 3 }).eq("id", r.data).select("amigos,amigos_sin_nombre");
+    expect(ambos.data).toEqual([{ amigos: 4, amigos_sin_nombre: 3 }]);
+  });
+  it("guardar_culto que agrega un hermano con nombre deja los contadores cuadrados", async () => {
+    const r = await lider.c.rpc("guardar_culto", { p_culto: culto(z1, { direccion: "CASA-AGREGA" }), p_asistentes: asistentes });
+    expect(r.error).toBeNull();
+    // Mismos sin nombre (2 y 1) y un hermano con nombre más: la lista vieja no debe restar en el trigger.
+    const c = await lider.c.rpc("guardar_culto", {
+      p_culto: { ...culto(z1, { direccion: "CASA-AGREGA" }), id: r.data },
+      p_asistentes: [...asistentes, { tipo: "hermano", nombre: "HERMANO-NUEVO" }],
+    });
+    expect(c.error).toBeNull();
+    const { data } = await srv.from("cultos").select("hermanos,amigos,hermanos_sin_nombre,amigos_sin_nombre").eq("id", r.data).single();
+    expect(data).toEqual({ hermanos: 4, amigos: 2, hermanos_sin_nombre: 2, amigos_sin_nombre: 1 });
+    expect((await srv.from("culto_asistentes").select("id").eq("culto_id", r.data)).data).toHaveLength(3);
+  });
   it("otra zona no lee nombres ni teléfonos de los asistentes", async () => {
     expect((await ajeno.c.from("culto_asistentes").select("nombre").eq("culto_id", cultoId)).data).toEqual([]);
     expect((await lider.c.from("culto_asistentes").select("nombre").eq("culto_id", cultoId)).data).toHaveLength(2);
@@ -503,6 +527,29 @@ describe("registros en la app: editable, asistentes y arreglos", () => {
     expect(agregado.error).toBeNull();
     const cambio = await lider.c.from("personas").update({ nombre: "TIO CORREGIDO" }).eq("id", agregado.data!.id).select("id,editable");
     expect(cambio.data).toEqual([{ id: agregado.data!.id, editable: true }]);
+  });
+  it("otro líder de la zona no corrige integrantes del hogar ajeno, ni los que él mismo agregó, y editable lo dice", async () => {
+    const h = await lider.c.rpc("guardar_hogar", {
+      p_hogar: { zona_id: z1, familia: "FAMILIA-REG-3", direccion: "Calle 4", autorizacion_menores: true }, p_integrantes: [{ nombre: "PADRE", edad: 40 }],
+    });
+    expect(h.error).toBeNull();
+    const padre = (await srv.from("personas").select("id").eq("hogar_id", h.data).single()).data!.id;
+    expect((await otroLider.c.from("personas").update({ nombre: "PADRE CAMBIADO" }).eq("id", padre).select("id")).data).toEqual([]);
+    // Agregar un integrante a un hogar visible sí se permite, pero después lo corrige quien corrige el hogar.
+    const primo = await otroLider.c.from("personas").insert({ tipo: "integrante", hogar_id: h.data, zona_id: z1, nombre: "PRIMO", edad: 20 }).select("id").single();
+    expect(primo.error).toBeNull();
+    expect((await otroLider.c.from("personas").update({ nombre: "PRIMO CAMBIADO" }).eq("id", primo.data!.id).select("id")).data).toEqual([]);
+    expect((await srv.from("personas").select("nombre").eq("hogar_id", h.data).order("nombre")).data).toEqual([{ nombre: "PADRE" }, { nombre: "PRIMO" }]);
+    const editables = async (u: U) => ({
+      hogar: (await u.c.from("hogares").select("editable").eq("id", h.data).single()).data,
+      integrantes: (await u.c.from("personas").select("nombre,editable").eq("hogar_id", h.data).order("nombre")).data,
+    });
+    expect(await editables(lider)).toEqual({
+      hogar: { editable: true }, integrantes: [{ nombre: "PADRE", editable: true }, { nombre: "PRIMO", editable: true }],
+    });
+    expect(await editables(otroLider)).toEqual({
+      hogar: { editable: false }, integrantes: [{ nombre: "PADRE", editable: false }, { nombre: "PRIMO", editable: false }],
+    });
   });
   it("se quita un menor y la autorización en el mismo guardar_hogar", async () => {
     const h = await lider.c.rpc("guardar_hogar", {
