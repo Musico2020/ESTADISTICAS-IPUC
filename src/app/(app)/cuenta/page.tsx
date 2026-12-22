@@ -71,7 +71,7 @@ export default function PaginaCuenta() {
             height: 58,
             borderRadius: "50%",
             background: "var(--marca-degradado)",
-            color: "#ffffff",
+            color: "var(--marca-texto)",
             fontWeight: 800,
             fontSize: "1.3rem",
             display: "flex",

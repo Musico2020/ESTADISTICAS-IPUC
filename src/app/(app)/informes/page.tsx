@@ -195,7 +195,7 @@ export default function PaginaInformes() {
               Libro de Excel (.xlsx) con pestañas independientes para resumen de métricas, detalle de jornadas y lista de casos especiales.
             </p>
           </div>
-          <button className="boton" disabled={ocupado} onClick={() => void excel()} style={{ width: "100%", background: "linear-gradient(135deg, #059669 0%, #10b981 100%)" }}>
+          <button className="boton secundario" disabled={ocupado} onClick={() => void excel()} style={{ width: "100%" }}>
             {ocupado ? (
               <>
                 <Loader2 size={18} className="girar" />

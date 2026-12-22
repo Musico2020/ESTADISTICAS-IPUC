@@ -139,7 +139,7 @@ export default function FichaNino() {
             <label className="campo"><span>Fecha de la visita</span><input type="date" value={nueva.fecha} onChange={(e) => setNueva({ ...nueva, fecha: e.target.value })} /></label>
             <label className="campo"><span>Notas</span><input value={nueva.notas} placeholder="Cómo está el niño, qué se hizo" onChange={(e) => setNueva({ ...nueva, notas: e.target.value })} /></label>
           </div>
-          <button className="boton" style={{ alignSelf: "flex-start" }}><CalendarPlus size={16} /><span>Registrar visita</span></button>
+          <button className="boton secundario" style={{ alignSelf: "flex-start" }}><CalendarPlus size={16} /><span>Registrar visita</span></button>
         </form>
       </section>
       {mensaje && <p className="aviso" role="status">{mensaje}</p>}

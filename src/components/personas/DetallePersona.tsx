@@ -124,7 +124,7 @@ export default function DetallePersona() {
             <button type="button" className="boton secundario" disabled={gps.buscando} onClick={() => gps.pedir((g) => setNueva((n) => ({ ...n, lat: g.lat, lon: g.lon })))}>
               <Crosshair size={16} /><span>{nueva.lat !== null ? "Ubicación tomada" : gps.buscando ? "Buscando..." : "Agregar mi ubicación"}</span>
             </button>
-            <button className="boton"><CalendarPlus size={16} /><span>Registrar visita</span></button>
+            <button className="boton secundario"><CalendarPlus size={16} /><span>Registrar visita</span></button>
           </div>
           {gps.error && <span className="error">{gps.error}</span>}
         </form>

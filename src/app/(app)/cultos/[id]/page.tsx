@@ -107,8 +107,8 @@ export default function DetalleCulto() {
       <div className="fila">
         {c.editable && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
         {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
-        <Link href={`/amigos/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="amigos">Registrar amigo de este culto</Link>
-        <Link href={`/bis/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="vis">Registrar hogar de este culto</Link>
+        <Link href={`/amigos/nuevo?culto=${c.id}`} className="boton secundario">Registrar amigo de este culto</Link>
+        <Link href={`/bis/nuevo?culto=${c.id}`} className="boton secundario">Registrar hogar de este culto</Link>
         <Link href="/cultos" className="boton secundario">Volver a cultos</Link>
       </div>
     </div>
