@@ -61,9 +61,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
         onRefresh: () async => setState(() => _resumen = _Resumen.cargar(s)),
         child: ListView(padding: EdgeInsets.zero, children: [
           Stack(clipBehavior: Clip.none, children: [
-            // Opacidad baja para que el texto blanco se lea (4.5:1) aun sobre una casa encendida.
+            // Con esta opacidad el texto blanco se lee (4.5:1) aun sobre una casa encendida.
             const Positioned.fill(
-              child: ColoredBox(color: Colores.navy, child: Opacity(opacity: 0.35, child: CustomPaint(painter: Plano()))),
+              child: ColoredBox(color: Colores.navy, child: Opacity(opacity: 0.55, child: CustomPaint(painter: Plano()))),
             ),
             Container(
               padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 12, 70),
@@ -85,7 +85,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 ]),
                 const SizedBox(height: 18),
                 Text('¡Hola, $nombre!', style: const TextStyle(color: Colors.white, fontFamily: letraTitulo, fontSize: 25, fontWeight: FontWeight.w600)),
-                Text(fecha[0].toUpperCase() + fecha.substring(1), style: const TextStyle(color: Colors.white70)),
+                Text(fecha[0].toUpperCase() + fecha.substring(1), style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
