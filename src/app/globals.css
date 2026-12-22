@@ -695,3 +695,10 @@ html:has(.barra-guardar .aviso) { scroll-padding-bottom: 300px; }
 .recientes > div { padding: 5px; margin: 0 -5px; }
 .formulario > .exito-box { color: var(--texto); }
 @media (max-width: 959px) { .sino button { min-height: 48px; } }
+/* «Más datos» de un integrante: un plegable dentro de una tarjeta. */
+.integrante .plegable > summary { padding: 6px 14px; min-height: 48px; }
+.integrante .plegable-contenido { padding: 6px 14px 14px; }
+.integrante .plegable > summary > b { white-space: nowrap; }
+/* La casilla de autorización va dentro de un .campo: que no tome el alto ni el relleno de los campos de texto, y que se vea el foco. */
+.campo .casilla input[type="checkbox"] { min-height: 0; padding: 0; }
+.campo .casilla input[type="checkbox"]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }

@@ -1,7 +1,6 @@
 "use client";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { HeartHandshake } from "lucide-react";
 import FormularioPersona from "@/components/personas/FormularioPersona";
 
 export default function NuevoAmigo() {
@@ -14,7 +13,7 @@ function Contenido() {
   const culto = useSearchParams().get("culto");
   return (
     <div className="pila">
-      <h1><HeartHandshake size={28} /><span>Registrar amigo</span></h1>
+      <h1>Nuevo amigo</h1>
       {culto && <p className="tenue">Quedará vinculado al culto donde asistió.</p>}
       <FormularioPersona cultoId={culto} alGuardar={(id) => router.push(`/amigos/${id}`)} />
     </div>

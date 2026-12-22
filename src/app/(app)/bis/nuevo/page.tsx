@@ -1,7 +1,6 @@
 "use client";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Users } from "lucide-react";
 import FormularioHogar from "@/components/hogares/FormularioHogar";
 
 export default function NuevoHogar() {
@@ -15,7 +14,7 @@ function Contenido() {
   return (
     <div className="pila">
       <div>
-        <h1><Users size={28} /><span>Registrar hogar visitado</span></h1>
+        <h1>Nuevo hogar BIS</h1>
         <p className="tenue">Anote la familia completa: adultos, jóvenes y niños que viven en la casa.</p>
       </div>
       <FormularioHogar cultoId={culto} alGuardar={(id) => router.push(`/bis/${id}`)} />

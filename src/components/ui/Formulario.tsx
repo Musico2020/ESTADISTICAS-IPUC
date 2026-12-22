@@ -69,6 +69,14 @@ export function SelectorZona({ zonas, valor, nombre, puedeElegir, error, alCambi
 export function BarraGuardar({ resumen, texto, enviando, aviso, otro = false }: {
   resumen: ReactNode; texto: string; enviando: boolean; aviso?: string; otro?: boolean;
 }) {
+  // Al llegar con Tab a un texto largo el navegador solo muestra el cursor: se sube entero por encima de la barra.
+  useEffect(() => {
+    const subir = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && e.target instanceof HTMLTextAreaElement) e.target.scrollIntoView({ block: "nearest" });
+    };
+    document.addEventListener("keyup", subir);
+    return () => document.removeEventListener("keyup", subir);
+  }, []);
   return (
     <div className="barra-guardar">
       {aviso && <p className="aviso aviso-peligro" role="alert"><AlertCircle size={18} /><span>{aviso}</span></p>}
