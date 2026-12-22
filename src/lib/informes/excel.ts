@@ -4,6 +4,7 @@ import type { DatosInforme } from "./datos";
 import { DIAS } from "@/lib/culto/validar";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { filasPorZona, nombreArchivo } from "./resumen";
+import { ENCABEZADOS_ASISTENTES, filasAsistentes } from "./asistentes";
 import { textoSeguro } from "./seguro";
 
 function hoja(libro: ExcelJS.Workbook, nombre: string, encabezados: string[], filas: (string | number | null)[][]) {
@@ -14,7 +15,7 @@ function hoja(libro: ExcelJS.Workbook, nombre: string, encabezados: string[], fi
   h.views = [{ state: "frozen", ySplit: 1 }];
 }
 
-export async function generarExcel({ estadisticas: e, reportes, casos, actividad, cultos, personas, visitas, hogares, desde, hasta }: DatosInforme) {
+export async function generarExcel({ estadisticas: e, reportes, casos, actividad, cultos, personas, visitas, hogares, asistentes, desde, hasta }: DatosInforme) {
   const libro = new ExcelJS.Workbook();
   const t = e.totales;
   hoja(libro, "Resumen", ["Indicador", "Valor"], [
@@ -40,8 +41,8 @@ export async function generarExcel({ estadisticas: e, reportes, casos, actividad
     ]));
   }
   const si = (v: boolean) => (v ? "Sí" : "No");
-  hoja(libro, "Cultos", ["Fecha", "Día", "Zona", "Dirección", "Hermanos", "Amigos", "Niños", "Ofrenda", "Hubo enfermos", "Se oró", "Observaciones"],
-    cultos.map((c) => [c.fecha, DIAS[c.dia_semana], c.zonas?.nombre ?? "", c.direccion, c.hermanos, c.amigos, c.ninos, c.ofrenda, si(c.hubo_enfermos), si(c.se_oro_enfermos), c.observaciones]));
+  hoja(libro, "Cultos", ["Fecha", "Día", "Zona", "Dueño", "Dirección", "Hermanos", "Amigos", "Niños", "Ofrenda", "Hubo enfermos", "Se oró", "Observaciones"],
+    cultos.map((c) => [c.fecha, DIAS[c.dia_semana], c.zonas?.nombre ?? "", c.dueno_casa, c.direccion, c.hermanos, c.amigos, c.ninos, c.ofrenda, si(c.hubo_enfermos), si(c.se_oro_enfermos), c.observaciones]));
   hoja(libro, "Actividad por zona", ["Zona", "Cultos", "Hermanos", "Amigos en cultos", "Ofrenda", "Hogares BIS", "Personas en hogares", "Fichas de amigos", "Se entregaron", "Piden oración", "Visitas"],
     actividad.por_zona.map((z) => [z.nombre, z.cultos, z.hermanos, z.amigos, z.ofrenda, z.vis, z.integrantes ?? 0, z.fichas_amigos, z.entregaron, z.oracion, z.visitas]));
   if (hogares) {
@@ -63,6 +64,7 @@ export async function generarExcel({ estadisticas: e, reportes, casos, actividad
     hoja(libro, "Visitas", ["Fecha", "Zona", "Visitado", "Tipo", "Notas"],
       visitas.map((v) => [v.fecha, v.zonas?.nombre ?? "", v.hogares?.familia ?? v.personas?.nombre ?? "", v.hogares ? "Hogar BIS" : "Amigo", v.notas]));
   }
+  if (asistentes) hoja(libro, "Asistentes de cultos", ENCABEZADOS_ASISTENTES, filasAsistentes(asistentes));
   const b = await libro.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([b], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const a = document.createElement("a");
