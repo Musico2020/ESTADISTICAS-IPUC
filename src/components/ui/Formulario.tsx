@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertCircle, ChevronDown, Layers } from "lucide-react";
-import { Campo } from "@/components/ui/Controles";
+import { Campo, Falta } from "@/components/ui/Controles";
 import type { Zona } from "@/lib/tipos";
 
 /** Al fallar la revisión, abre lo plegado que tenga el primer error, baja hasta él y pone el cursor en su campo. */
@@ -52,7 +52,7 @@ export function LineaContexto({ texto, abierta = false, children }: { texto: str
 export function SelectorZona({ zonas, valor, nombre, puedeElegir, error, alCambiar }: {
   zonas: Zona[]; valor: string; nombre?: string; puedeElegir: boolean; error?: string; alCambiar: (id: string) => void;
 }) {
-  if (!puedeElegir) return <div className="campo"><span><Layers size={16} /> Zona</span><b>{nombre ?? "..."}</b></div>;
+  if (!puedeElegir) return <div className="campo"><span><Layers size={16} /> Zona</span><b>{nombre ?? "..."}</b><Falta>{error}</Falta></div>;
   return (
     <Campo etiqueta="Zona" error={error} icono={<Layers size={16} />}>
       <select name="zona_id" value={valor} onChange={(e) => alCambiar(e.target.value)}>
