@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos/modelos.dart';
+import '../ui/plano.dart';
 import '../ui/tema.dart';
 import 'mapa_zona.dart';
 import 'registrar.dart';
@@ -60,9 +61,12 @@ class _PantallaInicioState extends State<PantallaInicio> {
         onRefresh: () async => setState(() => _resumen = _Resumen.cargar(s)),
         child: ListView(padding: EdgeInsets.zero, children: [
           Stack(clipBehavior: Clip.none, children: [
+            // Opacidad baja para que el texto blanco se lea (4.5:1) aun sobre una casa encendida.
+            const Positioned.fill(
+              child: ColoredBox(color: Colores.navy, child: Opacity(opacity: 0.35, child: CustomPaint(painter: Plano()))),
+            ),
             Container(
               padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 12, 70),
-              decoration: const BoxDecoration(color: Colores.navy),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Container(

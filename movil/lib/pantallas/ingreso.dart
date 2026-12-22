@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../ui/plano.dart';
 import '../ui/tema.dart';
 
 class PantallaIngreso extends StatefulWidget {
@@ -41,107 +45,68 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colores.navy, Colores.navy2, Color(0xFF1D4ED8)],
-        ),
-      ),
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Image.asset(
-                          'assets/logo-ipuc.png',
-                          height: 140,
-                          semanticLabel: 'Logo de la Iglesia Pentecostal Unida de Colombia',
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    final alto = math.min(215.0, MediaQuery.sizeOf(context).height * 0.28);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: esquema.surface,
+        body: SingleChildScrollView(
+          child: Column(children: [
+            SizedBox(height: alto, width: double.infinity, child: const CustomPaint(painter: Plano())),
+            Transform.translate(
+              offset: const Offset(0, -22),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                decoration: BoxDecoration(color: esquema.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset('assets/logo-ipuc.png', height: 70, semanticLabel: 'Logo de la Iglesia Pentecostal Unida de Colombia'),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Evangelismo IPUC',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const Text(
-                        'Barrio Dangond · Valledupar',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 10),
+                      const Text('Evangelismo IPUC Barrio Dangond', style: TextStyle(fontFamily: letraTitulo, fontSize: 23, height: 1.15, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 18),
                       TextField(
                         key: const Key('usuario'),
                         controller: _usuario,
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Usuario',
-                          prefixIcon: Icon(Icons.person),
-                        ),
+                        decoration: const InputDecoration(labelText: 'Usuario'),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       TextField(
                         key: const Key('clave'),
                         controller: _clave,
                         obscureText: !_ver,
+                        // Con el teclado abierto, el botón también queda a la vista.
+                        scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
                         onSubmitted: (_) => _entrar(),
                         decoration: InputDecoration(
                           labelText: 'Contraseña',
-                          prefixIcon: const Icon(Icons.lock),
-                          suffixIcon: IconButton(
-                            tooltip: _ver ? 'Ocultar' : 'Mostrar',
-                            icon: Icon(
-                              _ver ? Icons.visibility_off : Icons.visibility,
-                            ),
-                            onPressed: () => setState(() => _ver = !_ver),
-                          ),
+                          suffixIcon: TextButton(onPressed: () => setState(() => _ver = !_ver), child: Text(_ver ? 'Ocultar' : 'Mostrar')),
                         ),
                       ),
                       if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 20),
-                      FilledButton.icon(
-                        onPressed: _enviando ? null : _entrar,
-                        icon: const Icon(Icons.login),
-                        label: Text(
-                          _enviando ? 'Entrando...' : 'Iniciar sesión',
-                        ),
-                      ),
-                    ],
+                        Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: esquema.error, fontWeight: FontWeight.w600))),
+                      const SizedBox(height: 16),
+                      FilledButton(onPressed: _enviando ? null : _entrar, child: Text(_enviando ? 'Entrando...' : 'Iniciar sesión')),
+                    ]),
                   ),
                 ),
               ),
             ),
-          ),
+          ]),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
