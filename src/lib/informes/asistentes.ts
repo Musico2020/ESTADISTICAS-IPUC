@@ -6,9 +6,13 @@ export type AsistenteInforme = {
 
 export const ENCABEZADOS_ASISTENTES = ["Fecha", "Zona", "Dueño", "Dirección", "Tipo", "Nombre", "Teléfono"];
 
+// Por fecha, zona y dirección antes del nombre: dos cultos del mismo día no se mezclan.
 export function filasAsistentes(a: AsistenteInforme[]): (string | null)[][] {
   return [...a]
-    .sort((x, y) => (x.cultos?.fecha ?? "").localeCompare(y.cultos?.fecha ?? "") || x.nombre.localeCompare(y.nombre, "es"))
+    .sort((x, y) => (x.cultos?.fecha ?? "").localeCompare(y.cultos?.fecha ?? "")
+      || (x.cultos?.zonas?.nombre ?? "").localeCompare(y.cultos?.zonas?.nombre ?? "", "es", { numeric: true })
+      || (x.cultos?.direccion ?? "").localeCompare(y.cultos?.direccion ?? "", "es")
+      || x.nombre.localeCompare(y.nombre, "es"))
     .map((x) => [x.cultos?.fecha ?? "", x.cultos?.zonas?.nombre ?? "", x.cultos?.dueno_casa ?? "", x.cultos?.direccion ?? "",
       x.tipo === "hermano" ? "Hermano" : "Amigo", x.nombre, x.telefono]);
 }
