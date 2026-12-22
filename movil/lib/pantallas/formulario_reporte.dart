@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
+import '../datos/repositorio.dart';
 import '../ui/campos.dart';
 import '../ui/mapa_base.dart';
 import '../ui/pasos.dart';
@@ -10,8 +11,9 @@ import 'sesion.dart';
 
 /// Reporte de una jornada de evangelismo: se tocan en el mapa las manzanas trabajadas.
 class FormularioReporte extends StatefulWidget {
-  const FormularioReporte({super.key, required this.sesion});
+  const FormularioReporte({super.key, required this.sesion, this.registro});
   final Sesion sesion;
+  final Map<String, dynamic>? registro;
   @override
   State<FormularioReporte> createState() => _FormularioReporteState();
 }
@@ -27,6 +29,39 @@ class _FormularioReporteState extends State<FormularioReporte> {
   bool _enfermo = false, _sordo = false, _consejeria = false, _evangelismoNinos = false, _enviando = false;
   String? _receptividad, _dificultad;
   Map<String, String> _errores = {};
+
+  bool get _corrigiendo => widget.registro != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.registro;
+    if (r == null) return;
+    String t(Object? v) => v == null ? '' : '$v';
+    _c['responsable']!.text = t(r['responsable_nombre']);
+    _c['coordinador']!.text = t(r['coordinador_nombre']);
+    _c['direccion']!.text = t(r['direccion']);
+    _c['hogares']!.text = t(r['hogares_visitados']);
+    _c['personas']!.text = t(r['personas_contactadas']);
+    _c['aceptan']!.text = t(r['personas_aceptan_visita']);
+    _c['nombres']!.text = t(r['nombres_visita']);
+    _c['resultado']!.text = t(r['resultado_espiritual']);
+    _c['ninos']!.text = r['ninos_alcanzados'] == null ? '0' : t(r['ninos_alcanzados']);
+    _c['dificultad_otra']!.text = t(r['dificultad_otra']);
+    _c['sugerencias']!.text = t(r['sugerencias']);
+    _zona = r['zona_id'] as String;
+    _fecha = r['fecha_jornada'] as String;
+    _manzanas.addAll([for (final m in (r['reporte_manzanas'] as List? ?? const [])) m['manzana_id'] as String]);
+    final casos = (r['casos_especiales'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final tipos = {for (final c in casos) c['tipo']};
+    _enfermo = tipos.contains('enfermo');
+    _sordo = tipos.contains('sordo');
+    _consejeria = tipos.contains('consejeria');
+    if (casos.isNotEmpty) _c['caso']!.text = t(casos.first['descripcion']);
+    _evangelismoNinos = r['evangelismo_ninos'] == true;
+    _receptividad = r['receptividad'] == null ? null : '${r['receptividad']}';
+    _dificultad = r['dificultad'] as String?;
+  }
 
   String _t(String k) => _c[k]!.text.trim();
   void _quitar(String c) => setState(() => _errores = {..._errores}..remove(c));
@@ -69,10 +104,12 @@ class _FormularioReporteState extends State<FormularioReporte> {
       }, _manzanas.toList(), [
         for (final (marcado, tipo) in [(_enfermo, 'enfermo'), (_sordo, 'sordo'), (_consejeria, 'consejeria')])
           if (marcado) {'tipo': tipo, 'descripcion': _t('caso')},
-      ]);
+      ], id: widget.registro?['id'] as String?);
       if (!mounted) return;
-      avisar(context, 'Reporte guardado. Las manzanas ya están en verde.');
-      Navigator.of(context).pop();
+      avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Reporte guardado. Las manzanas ya están en verde.');
+      Navigator.of(context).pop(true);
+    } on SinPermiso {
+      if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
     }
@@ -90,8 +127,8 @@ class _FormularioReporteState extends State<FormularioReporte> {
     return ConSeccion(
       Colores.evangelismo,
       FormularioPorPasos(
-        titulo: 'Jornada de evangelismo',
-        textoGuardar: 'Guardar reporte',
+        titulo: _corrigiendo ? 'Corregir jornada' : 'Jornada de evangelismo',
+        textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar reporte',
         enviando: _enviando,
         validar: _validar,
         guardar: _guardar,
@@ -101,7 +138,7 @@ class _FormularioReporteState extends State<FormularioReporte> {
                   campo('responsable', 'Nombre del responsable'),
                   campo('coordinador', 'Nombre del coordinador de zona'),
                   SelectorFecha(etiqueta: 'Fecha de la jornada', valor: _fecha, error: _errores['fecha'], alCambiar: (f) => setState(() { _fecha = f; _errores.remove('fecha'); })),
-                  SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'],
+                  SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona && !_corrigiendo, error: _errores['zona'],
                       alCambiar: (z) => setState(() { _zona = z; _manzanas.clear(); _errores.remove('zona'); })),
                 ]),
                 Seccion('Manzanas trabajadas', icono: Icons.grid_view, detalle: 'Toque en el mapa las manzanas; quedan en verde', [

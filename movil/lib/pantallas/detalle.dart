@@ -8,6 +8,10 @@ import '../ui/campos.dart';
 import '../ui/mapa_base.dart';
 import '../ui/tabla.dart';
 import '../ui/tema.dart';
+import 'formulario_culto.dart';
+import 'formulario_hogar.dart';
+import 'formulario_persona.dart';
+import 'formulario_reporte.dart';
 import 'sesion.dart';
 
 /// Detalle de un registro, en página completa con el color de su sección.
@@ -67,8 +71,25 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
     );
   }
 
+  Future<void> _corregir(Fila r) async {
+    final s = widget.sesion;
+    final Widget formulario = switch (widget.seccion) {
+      SeccionRegistro.cultos => FormularioCulto(sesion: s, registro: r),
+      SeccionRegistro.bis => FormularioHogar(sesion: s, registro: r),
+      SeccionRegistro.amigos => FormularioPersona(sesion: s, registro: r),
+      SeccionRegistro.evangelismo => FormularioReporte(sesion: s, registro: r),
+    };
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => formulario));
+    if (mounted) _cargar();
+  }
+
   List<Widget> _encabezado(Fila r) => [
         if (r['creado_por'] == widget.sesion.perfil.id) Padding(padding: const EdgeInsets.only(bottom: 10), child: Aviso('Registrado por usted')),
+        if (r['editable'] == true)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilledButton.icon(onPressed: () => _corregir(r), icon: const Icon(Icons.edit), label: const Text('Corregir')),
+          ),
       ];
 
   List<Widget> _contenido(Fila r) => switch (widget.seccion) {

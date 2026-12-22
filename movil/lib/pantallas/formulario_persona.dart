@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
+import '../datos/repositorio.dart';
 import '../ui/campos.dart';
 import '../ui/mapa_casa.dart';
 import '../ui/pasos.dart';
@@ -10,8 +11,9 @@ import 'sesion.dart';
 
 /// Ficha de un amigo alcanzado en un culto o en evangelismo.
 class FormularioPersona extends StatefulWidget {
-  const FormularioPersona({super.key, required this.sesion});
+  const FormularioPersona({super.key, required this.sesion, this.registro});
   final Sesion sesion;
+  final Map<String, dynamic>? registro;
   @override
   State<FormularioPersona> createState() => _FormularioPersonaState();
 }
@@ -28,6 +30,25 @@ class _FormularioPersonaState extends State<FormularioPersona> {
   bool _gps = false;
   bool _enviando = false;
   Map<String, String> _errores = {};
+
+  bool get _corrigiendo => widget.registro != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.registro;
+    if (r == null) return;
+    for (final k in ['nombre', 'telefono', 'familia', 'direccion', 'calamidad', 'peticion', 'notas']) {
+      _c[k]!.text = (r[k] as String?) ?? '';
+    }
+    _c['edad']!.text = r['edad'] == null ? '' : '${r['edad']}';
+    _zona = r['zona_id'] as String;
+    if (r['lat'] != null) _ubicacion = LatLng((r['lat'] as num).toDouble(), (r['lon'] as num).toDouble());
+    _enfermo = r['enfermo'] == true;
+    _oracion = r['pide_oracion'] == true;
+    _entrego = r['entrego_vida'] == true;
+    _estado = r['estado_seguimiento'] as String;
+  }
 
   @override
   void dispose() {
@@ -73,16 +94,23 @@ class _FormularioPersonaState extends State<FormularioPersona> {
     String? o(String k) => _t(k).isEmpty ? null : _t(k);
     setState(() => _enviando = true);
     try {
-      await widget.sesion.repo.guardarPersona({
-        'tipo': 'amigo', 'zona_id': _zona, 'nombre': _t('nombre'),
+      final fila = {
+        'zona_id': _zona, 'nombre': _t('nombre'),
         'edad': _t('edad').isEmpty ? null : int.parse(_t('edad')), 'telefono': o('telefono'), 'direccion': o('direccion'),
         'lat': _ubicacion?.latitude, 'lon': _ubicacion?.longitude, 'familia': o('familia'),
         'calamidad': o('calamidad'), 'enfermo': _enfermo, 'pide_oracion': _oracion, 'peticion': _oracion ? o('peticion') : null,
         'entrego_vida': _entrego, 'estado_seguimiento': _estado, 'notas': o('notas'),
-      });
+      };
+      if (_corrigiendo) {
+        await widget.sesion.repo.corregirPersona(widget.registro!['id'] as String, fila);
+      } else {
+        await widget.sesion.repo.guardarPersona({'tipo': 'amigo', ...fila});
+      }
       if (!mounted) return;
-      avisar(context, 'Ficha del amigo guardada.');
-      Navigator.of(context).pop();
+      avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Ficha del amigo guardada.');
+      Navigator.of(context).pop(true);
+    } on SinPermiso {
+      if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
     }
@@ -97,8 +125,8 @@ class _FormularioPersonaState extends State<FormularioPersona> {
     return ConSeccion(
       Colores.amigos,
       FormularioPorPasos(
-        titulo: 'Amigo',
-        textoGuardar: 'Guardar amigo',
+        titulo: _corrigiendo ? 'Corregir amigo' : 'Amigo',
+        textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar amigo',
         enviando: _enviando,
         validar: _validar,
         guardar: _guardar,

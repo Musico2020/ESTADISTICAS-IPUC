@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
+import '../datos/repositorio.dart';
 import '../ui/campos.dart';
 import '../ui/mapa_casa.dart';
 import '../ui/pasos.dart';
@@ -10,8 +11,9 @@ import 'sesion.dart';
 
 /// BIS: registro del hogar visitado con toda su familia.
 class FormularioHogar extends StatefulWidget {
-  const FormularioHogar({super.key, required this.sesion});
+  const FormularioHogar({super.key, required this.sesion, this.registro});
   final Sesion sesion;
+  final Map<String, dynamic>? registro;
   @override
   State<FormularioHogar> createState() => _FormularioHogarState();
 }
@@ -33,6 +35,41 @@ class _FormularioHogarState extends State<FormularioHogar> {
   Map<String, String> _errores = {};
 
   static Map<String, TextEditingController> _controles() => {for (final k in ['nombre', 'edad', 'telefono', 'peticion', 'colegio', 'grado', 'salud', 'talla']) k: TextEditingController()};
+
+  bool get _corrigiendo => widget.registro != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.registro;
+    if (r == null) return;
+    String t(Object? v) => (v as String?) ?? '';
+    for (final k in ['familia', 'direccion', 'telefono', 'atendio', 'calamidad', 'peticion', 'notas']) {
+      _c[k]!.text = t(r[k]);
+    }
+    _zona = r['zona_id'] as String;
+    if (r['lat'] != null) _ubicacion = LatLng((r['lat'] as num).toDouble(), (r['lon'] as num).toDouble());
+    _precision = (r['precision_m'] as num?)?.round();
+    _oracion = r['pide_oracion'] == true;
+    _autorizacion = r['autorizacion_menores'] == true;
+    _estado = r['estado_seguimiento'] as String;
+    _integrantes.clear();
+    _textos.clear();
+    for (final p in (r['personas'] as List? ?? const [])) {
+      _integrantes.add(Integrante(
+        id: p['id'] as String, nombre: t(p['nombre']), edad: p['edad'] == null ? '' : '${p['edad']}', parentesco: p['parentesco'] as String?,
+        telefono: t(p['telefono']), peticion: t(p['peticion']), enfermo: p['enfermo'] == true, pideOracion: p['pide_oracion'] == true,
+        entregoVida: p['entrego_vida'] == true, estado: (p['estado_seguimiento'] as String?) ?? 'nuevo',
+        colegio: t(p['colegio']), grado: t(p['grado']), salud: t(p['salud']), talla: t(p['talla']), escuelaDominical: p['escuela_dominical'] == true,
+      ));
+      final c = _controles();
+      for (final k in c.keys) {
+        c[k]!.text = switch (k) { 'edad' => p['edad'] == null ? '' : '${p['edad']}', _ => t(p[k]) };
+      }
+      _textos.add(c);
+    }
+    if (_integrantes.isEmpty) { _integrantes.add(Integrante()); _textos.add(_controles()); }
+  }
 
   @override
   void dispose() {
@@ -109,14 +146,17 @@ class _FormularioHogarState extends State<FormularioHogar> {
     setState(() => _enviando = true);
     try {
       await widget.sesion.repo.guardarHogar({
+        if (_corrigiendo) 'id': widget.registro!['id'],
         'zona_id': _zona, 'familia': _t('familia'), 'direccion': _t('direccion'), 'lat': _ubicacion?.latitude, 'lon': _ubicacion?.longitude,
         'precision_m': _precision, 'telefono': o('telefono'), 'atendio': o('atendio'), 'calamidad': o('calamidad'),
         'pide_oracion': _oracion, 'peticion': _oracion ? o('peticion') : null, 'autorizacion_menores': _autorizacion,
         'estado_seguimiento': _estado, 'notas': o('notas'),
       }, [for (final i in _integrantes) i.aFila()]);
       if (!mounted) return;
-      avisar(context, 'Hogar guardado con ${_integrantes.length} integrantes.');
-      Navigator.of(context).pop();
+      avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Hogar guardado con ${_integrantes.length} integrantes.');
+      Navigator.of(context).pop(true);
+    } on SinPermiso {
+      if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
     }
@@ -206,8 +246,8 @@ class _FormularioHogarState extends State<FormularioHogar> {
     return ConSeccion(
       Colores.vis,
       FormularioPorPasos(
-        titulo: 'BIS: hogar visitado',
-        textoGuardar: 'Guardar hogar',
+        titulo: _corrigiendo ? 'Corregir hogar' : 'BIS: hogar visitado',
+        textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar hogar',
         enviando: _enviando,
         validar: _validar,
         guardar: _guardar,

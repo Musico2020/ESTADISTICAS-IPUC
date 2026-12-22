@@ -153,13 +153,20 @@ class Repositorio {
   }
 
   /// Guarda el hogar y sus integrantes en una sola transacción; la base de datos exige la autorización si hay menores.
-  Future<String> guardarHogar(Map<String, dynamic> hogar, List<Map<String, dynamic>> integrantes) async =>
-      await db.rpc('guardar_hogar', params: {'p_hogar': hogar, 'p_integrantes': integrantes}) as String;
+  Future<String> guardarHogar(Map<String, dynamic> hogar, List<Map<String, dynamic>> integrantes) =>
+      _conPermiso(() async => await db.rpc('guardar_hogar', params: {'p_hogar': hogar, 'p_integrantes': integrantes}) as String);
 
   /// Guarda el reporte con sus manzanas y casos en una sola transacción (función de la base de datos).
-  Future<String> guardarReporte(Map<String, dynamic> reporte, List<String> manzanas, List<Map<String, String>> casos) async =>
-      await db.rpc('guardar_reporte', params: {'p_id': null, 'p_reporte': reporte, 'p_manzanas': manzanas, 'p_casos': casos})
-          as String;
+  /// Con [id] corrige la jornada; sin él, la crea.
+  Future<String> guardarReporte(Map<String, dynamic> reporte, List<String> manzanas, List<Map<String, String>> casos, {String? id}) =>
+      _conPermiso(() async =>
+          await db.rpc('guardar_reporte', params: {'p_id': id, 'p_reporte': reporte, 'p_manzanas': manzanas, 'p_casos': casos}) as String);
+
+  /// Corrige la ficha de un amigo. RLS no da error si no deja cambiar la fila: devuelve cero filas.
+  Future<void> corregirPersona(String id, Map<String, dynamic> fila) => _conPermiso(() async {
+        final r = await db.from('personas').update(fila).eq('id', id).select('id');
+        if (r.isEmpty) throw const SinPermiso();
+      });
 
   /// Avisa cada vez que cambia la tabla; solo llegan los cambios que el usuario puede ver.
   RealtimeChannel escuchar(String tabla, void Function(PostgresChangePayload) alCambiar) => db
