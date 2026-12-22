@@ -31,7 +31,7 @@ export default function Ingreso() {
       <Plano className="ingreso-plano" />
       <p className="ingreso-lema">Cada casa con culto enciende el barrio.</p>
       <div className="ingreso-tarjeta">
-        <Image src="/logo-ipuc.png" alt="Logo de la Iglesia Pentecostal Unida de Colombia" width={117} height={82} priority unoptimized />
+        <Image src="/logo-ipuc.png" alt="Logo de la Iglesia Pentecostal Unida de Colombia" width={117} height={82} preload unoptimized />
         <h1>Evangelismo IPUC Barrio Dangond</h1>
         <form className="pila" onSubmit={entrar}>
           <label className="campo">
@@ -44,7 +44,7 @@ export default function Ingreso() {
             <div className="ingreso-clave">
               <input id="clave" name="clave" type={mostrarClave ? "text" : "password"} autoComplete="current-password" required
                 value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" aria-pressed={mostrarClave} onClick={() => setMostrarClave(!mostrarClave)}>{mostrarClave ? "Ocultar" : "Mostrar"}</button>
+              <button type="button" onClick={() => setMostrarClave(!mostrarClave)}>{mostrarClave ? "Ocultar" : "Mostrar"}</button>
             </div>
           </div>
           {error && <p className="aviso aviso-peligro" role="alert"><AlertCircle size={18} /><span>{error}</span></p>}
