@@ -68,60 +68,65 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
       child: Scaffold(
         backgroundColor: esquema.surface,
         body: Stack(children: [
-          SingleChildScrollView(
-          child: Column(children: [
-            SizedBox(height: alto, width: double.infinity, child: const CustomPaint(painter: Plano())),
-            Transform.translate(
-              offset: const Offset(0, -22),
-              child: Container(
-                width: double.infinity,
-                // Abajo, el alto de la barra del sistema: que nunca tape el botón.
-                padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewPaddingOf(context).bottom + 16),
-                decoration: BoxDecoration(color: esquema.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset('assets/logo-ipuc.png', height: 70, semanticLabel: 'Logo de la Iglesia Pentecostal Unida de Colombia'),
+          // El desplazamiento termina encima de la barra de botones: así nunca tapa el botón.
+          SafeArea(
+            top: false,
+            left: false,
+            right: false,
+            child: SingleChildScrollView(
+            child: Column(children: [
+              SizedBox(height: alto, width: double.infinity, child: const CustomPaint(painter: Plano())),
+              Transform.translate(
+                offset: const Offset(0, -22),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                  decoration: BoxDecoration(color: esquema.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset('assets/logo-ipuc.png', height: 70, semanticLabel: 'Logo de la Iglesia Pentecostal Unida de Colombia'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text('Evangelismo IPUC Barrio Dangond', style: TextStyle(fontFamily: letraTitulo, fontSize: 23, height: 1.15, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 18),
-                      TextField(
-                        key: const Key('usuario'),
-                        controller: _usuario,
-                        autocorrect: false,
-                        scrollPadding: margen(220),
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'Usuario'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        key: const Key('clave'),
-                        controller: _clave,
-                        obscureText: !_ver,
-                        scrollPadding: margen(150),
-                        onSubmitted: (_) => _entrar(),
-                        decoration: InputDecoration(
-                          labelText: 'Contraseña',
-                          suffixIcon: TextButton(onPressed: () => setState(() => _ver = !_ver), child: Text(_ver ? 'Ocultar' : 'Mostrar')),
+                        const SizedBox(height: 10),
+                        const Text('Evangelismo IPUC Barrio Dangond', style: TextStyle(fontFamily: letraTitulo, fontSize: 23, height: 1.15, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 18),
+                        TextField(
+                          key: const Key('usuario'),
+                          controller: _usuario,
+                          autocorrect: false,
+                          scrollPadding: margen(220),
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(labelText: 'Usuario'),
                         ),
-                      ),
-                      if (_error != null)
-                        Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: esquema.error, fontWeight: FontWeight.w600))),
-                      const SizedBox(height: 16),
-                      FilledButton(key: _boton, onPressed: _enviando ? null : _entrar, child: Text(_enviando ? 'Entrando...' : 'Iniciar sesión')),
-                    ]),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const Key('clave'),
+                          controller: _clave,
+                          obscureText: !_ver,
+                          scrollPadding: margen(150),
+                          onSubmitted: (_) => _entrar(),
+                          decoration: InputDecoration(
+                            labelText: 'Contraseña',
+                            suffixIcon: TextButton(onPressed: () => setState(() => _ver = !_ver), child: Text(_ver ? 'Ocultar' : 'Mostrar')),
+                          ),
+                        ),
+                        if (_error != null)
+                          Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: esquema.error, fontWeight: FontWeight.w600))),
+                        const SizedBox(height: 16),
+                        FilledButton(key: _boton, onPressed: _enviando ? null : _entrar, child: Text(_enviando ? 'Entrando...' : 'Iniciar sesión')),
+                      ]),
+                    ),
                   ),
                 ),
               ),
+            ]),
             ),
-          ]),
           ),
           // Franja fija bajo la barra de estado: sus iconos claros se leen aunque la hoja suba hasta arriba.
           Positioned(top: 0, left: 0, right: 0, height: barraEstado, child: ColoredBox(color: Colores.navy.withValues(alpha: 0.65))),

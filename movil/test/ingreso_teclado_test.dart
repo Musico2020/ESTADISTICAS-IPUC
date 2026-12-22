@@ -63,6 +63,16 @@ void main() {
     botonALaVista(t);
   });
 
+  testWidgets('sin teclado, un error de dos líneas no deja el botón bajo la barra de botones', (t) async {
+    await abrir(t);
+    await t.enterText(find.byKey(const Key('usuario')), 'x');
+    await t.enterText(find.byKey(const Key('clave')), 'y');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(t.getSize(find.textContaining('Sin conexión')).height, greaterThan(30));
+    expect(t.getRect(boton).bottom, lessThanOrEqualTo(640 - 48));
+  });
+
   // 480 es un celular aún más bajo: ahí el contenido no cabe y hay que desplazarlo.
   for (final alto in [640.0, 480.0]) {
     testWidgets('sin teclado, al final el botón queda sobre la barra de botones (alto $alto)', (t) async {
