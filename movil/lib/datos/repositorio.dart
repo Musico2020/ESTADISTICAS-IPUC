@@ -139,8 +139,8 @@ class Repositorio {
   Future<List<CasaReciente>> casasDeCultos(String zona) async => casasRecientes(await db
       .from('cultos').select('direccion,dueno_casa,lat,lon').eq('zona_id', zona).order('fecha', ascending: false).limit(200));
 
-  Future<String> guardarPersona(Map<String, dynamic> fila) async =>
-      (await db.from('personas').insert(fila).select('id').single())['id'] as String;
+  Future<String> guardarPersona(Map<String, dynamic> fila) =>
+      _conPermiso(() async => (await db.from('personas').insert(fila).select('id').single())['id'] as String);
 
   /// BIS niños: los menores de 18 años de los hogares, con su ficha y su hogar.
   Future<List<Map<String, dynamic>>> ninos() => db

@@ -1,12 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
+import '../ui/formulario.dart';
 import '../ui/mapa_base.dart';
-import '../ui/pasos.dart';
-import '../ui/tema.dart';
 import 'sesion.dart';
 
 /// Reporte de una jornada de evangelismo: se tocan en el mapa las manzanas trabajadas.
@@ -21,7 +22,7 @@ class FormularioReporte extends StatefulWidget {
 class _FormularioReporteState extends State<FormularioReporte> {
   late final _c = {
     for (final k in ['responsable', 'coordinador', 'direccion', 'hogares', 'personas', 'aceptan', 'nombres', 'resultado', 'caso', 'ninos', 'dificultad_otra', 'sugerencias'])
-      k: TextEditingController(text: k == 'responsable' || k == 'coordinador' ? widget.sesion.perfil.nombre : (['hogares', 'personas', 'aceptan', 'ninos'].contains(k) ? '0' : '')),
+      k: TextEditingController(text: _inicial(k)),
   };
   late String? _zona = widget.sesion.perfil.zonaId;
   String _fecha = hoyIso();
@@ -30,7 +31,16 @@ class _FormularioReporteState extends State<FormularioReporte> {
   String? _receptividad, _dificultad;
   Map<String, String> _errores = {};
 
+  int _vuelta = 0;
+
   bool get _corrigiendo => widget.registro != null;
+
+  /// Cómo empieza cada campo en una jornada nueva. «ninos» empieza vacío: marcar el evangelismo sin contar no guarda un 0.
+  String _inicial(String k) => switch (k) {
+        'responsable' || 'coordinador' => widget.sesion.perfil.nombre,
+        'hogares' || 'personas' || 'aceptan' => '0',
+        _ => '',
+      };
 
   @override
   void initState() {
@@ -46,7 +56,7 @@ class _FormularioReporteState extends State<FormularioReporte> {
     _c['aceptan']!.text = t(r['personas_aceptan_visita']);
     _c['nombres']!.text = t(r['nombres_visita']);
     _c['resultado']!.text = t(r['resultado_espiritual']);
-    _c['ninos']!.text = r['ninos_alcanzados'] == null ? '0' : t(r['ninos_alcanzados']);
+    _c['ninos']!.text = t(r['ninos_alcanzados']);
     _c['dificultad_otra']!.text = t(r['dificultad_otra']);
     _c['sugerencias']!.text = t(r['sugerencias']);
     _zona = r['zona_id'] as String;
@@ -63,6 +73,14 @@ class _FormularioReporteState extends State<FormularioReporte> {
     _dificultad = r['dificultad'] as String?;
   }
 
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   String _t(String k) => _c[k]!.text.trim();
   void _quitar(String c) => setState(() => _errores = {..._errores}..remove(c));
 
@@ -75,22 +93,39 @@ class _FormularioReporteState extends State<FormularioReporte> {
     });
   }
 
-  Map<String, String> _validar([Set<String>? campos]) {
+  /// Lo que se puede cambiar: si difiere de como se abrió, al salir se pregunta.
+  String _foto() => jsonEncode([
+        _zona, _fecha, for (final c in _c.values) c.text, _manzanas.toList()..sort(), _enfermo, _sordo, _consejeria, _evangelismoNinos, _receptividad, _dificultad,
+      ]);
+
+  /// Deja el formulario listo para otra jornada con la misma fecha y zona.
+  void _limpiar() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    for (final e in _c.entries) {
+      e.value.text = _inicial(e.key);
+    }
+    setState(() {
+      _manzanas.clear();
+      _enfermo = _sordo = _consejeria = _evangelismoNinos = false;
+      _receptividad = _dificultad = null;
+      _errores = {};
+      _vuelta++;
+    });
+  }
+
+  bool _validar() {
     final hayCaso = _enfermo || _sordo || _consejeria;
     final e = validarReporte(zonaId: _zona, responsable: _t('responsable'), coordinador: _t('coordinador'), fecha: _fecha,
         hogares: _t('hogares'), personas: _t('personas'), aceptan: _t('aceptan'), resultado: _t('resultado'),
         receptividad: _receptividad, dificultad: _dificultad, dificultadOtra: _t('dificultad_otra'),
         evangelismoNinos: _evangelismoNinos, ninos: _t('ninos'), hayCaso: hayCaso, descripcionCaso: _t('caso'), manzanas: _manzanas.length);
-    // Solo se marcan los errores del paso que se está revisando.
-    setState(() => _errores = campos == null ? e : {for (final k in e.keys) if (campos.contains(k)) k: e[k]!});
-    return e;
+    setState(() => _errores = e);
+    if (e.isNotEmpty) irAlPrimerError(context);
+    return e.isEmpty;
   }
 
-  Future<void> _guardar() async {
-    if (_validar().isNotEmpty) {
-      avisar(context, 'Revise los campos marcados', error: true);
-      return;
-    }
+  Future<void> _guardar({bool otro = false}) async {
+    if (!_validar()) return;
     String? o(String k) => _t(k).isEmpty ? null : _t(k);
     setState(() => _enviando = true);
     try {
@@ -106,10 +141,15 @@ class _FormularioReporteState extends State<FormularioReporte> {
           if (marcado) {'tipo': tipo, 'descripcion': _t('caso')},
       ], id: widget.registro?['id'] as String?);
       if (!mounted) return;
-      avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Reporte guardado. Las manzanas ya están en verde.');
-      Navigator.of(context).pop(true);
+      if (otro) {
+        avisar(context, 'Jornada guardada. Ya puede registrar la siguiente.');
+        _limpiar();
+      } else {
+        avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Reporte guardado. Las manzanas ya están en verde.');
+        Navigator.of(context).pop(true);
+      }
     } on SinPermiso {
-      if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
+      if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar esta jornada.', error: true);
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
     }
@@ -119,80 +159,136 @@ class _FormularioReporteState extends State<FormularioReporte> {
   @override
   Widget build(BuildContext context) {
     final s = widget.sesion;
+    final r = widget.registro;
+    final esquema = Theme.of(context).colorScheme;
     Campo campo(String k, String etiqueta, {int lineas = 1, String? ayuda}) =>
         Campo(etiqueta, _c[k]!, lineas: lineas, ayuda: ayuda, error: _errores[k], alCambiar: () => _quitar(k));
     Contador contador(String k, String etiqueta) => Contador(etiqueta, _c[k]!, error: _errores[k], alCambiar: () => _quitar(k));
     final zona = s.misZonas.where((z) => z.id == _zona).toList();
-    final codigos = s.manzanas.where((m) => _manzanas.contains(m.id)).map((m) => m.codigo).join(', ');
-    return ConSeccion(
-      Colores.evangelismo,
-      FormularioPorPasos(
-        titulo: _corrigiendo ? 'Corregir jornada' : 'Jornada de evangelismo',
-        textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar reporte',
-        enviando: _enviando,
-        validar: _validar,
-        guardar: _guardar,
-        pasos: [
-          Paso('Manzanas', campos: const {'responsable', 'coordinador', 'fecha', 'zona', 'manzanas'}, () => [
-                Seccion('Datos generales', icono: Icons.badge, [
-                  campo('responsable', 'Nombre del responsable'),
-                  campo('coordinador', 'Nombre del coordinador de zona'),
-                  SelectorFecha(etiqueta: 'Fecha de la jornada', valor: _fecha, error: _errores['fecha'], alCambiar: (f) => setState(() { _fecha = f; _errores.remove('fecha'); })),
-                  SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona && !_corrigiendo, error: _errores['zona'],
-                      alCambiar: (z) => setState(() { _zona = z; _manzanas.clear(); _errores.remove('zona'); })),
-                ]),
-                Seccion('Manzanas trabajadas', icono: Icons.grid_view, detalle: 'Toque en el mapa las manzanas; quedan en verde', [
-                  if (zona.isEmpty)
-                    const Text('Primero elija la zona.')
-                  else
-                    MapaBase(zonas: zona, manzanas: s.manzanas.where((m) => m.zonaId == _zona).toList(), seleccion: _manzanas, alTocar: _tocarMapa, alto: 340),
-                  codigos.isEmpty ? const Aviso('Ninguna manzana elegida todavía', bien: false) : Aviso('Elegidas (${_manzanas.length}): $codigos'),
-                  if (_errores['manzanas'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_errores['manzanas']!, style: const TextStyle(color: Colores.peligro))),
-                ]),
-              ]),
-          Paso('Cobertura', campos: const {'hogares', 'personas', 'aceptan', 'resultado'}, () => [
-                Seccion('Cobertura del trabajo', icono: Icons.door_front_door, detalle: 'Toque − y + para contar', [
-                  contador('hogares', 'Hogares visitados'),
-                  contador('personas', 'Personas contactadas'),
-                  contador('aceptan', 'Aceptaron visita posterior'),
-                  campo('nombres', 'Nombres de quienes aceptaron visita (opcional)', lineas: 2),
-                  campo('direccion', 'Dirección o referencia (opcional)'),
-                  campo('resultado', 'Breve descripción del resultado espiritual', lineas: 3),
-                ]),
-              ]),
-          Paso('Casos', campos: const {'caso', 'ninos'}, () => [
-                Seccion('Casos especiales', icono: Icons.health_and_safety, [
-                  SiNo('¿Persona enferma que requiere visita hospitalaria?', _enfermo, (v) => setState(() => _enfermo = v)),
-                  SiNo('¿Persona sorda?', _sordo, (v) => setState(() => _sordo = v)),
-                  SiNo('¿Caso de consejería o visitación especial?', _consejeria, (v) => setState(() => _consejeria = v)),
-                  if (_enfermo || _sordo || _consejeria) campo('caso', 'Describa brevemente el caso', lineas: 2),
-                ]),
-                Seccion('Evangelismo infantil', icono: Icons.child_care, [
-                  SiNo('¿Se realizó evangelismo a niños?', _evangelismoNinos, (v) => setState(() => _evangelismoNinos = v)),
-                  if (_evangelismoNinos) contador('ninos', 'Niños alcanzados (aproximado)'),
-                ]),
-              ]),
-          Paso('Evaluación', campos: const {'receptividad', 'dificultad', 'dificultad_otra'}, () => [
-                Seccion('Evaluación', icono: Icons.star_half, [
-                  const Etiqueta('Receptividad del sector (1 baja, 5 alta)'),
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    for (var n = 1; n <= 5; n++)
-                      IconButton(
-                        tooltip: 'Receptividad $n',
-                        iconSize: 40,
-                        onPressed: () => setState(() { _receptividad = '$n'; _errores.remove('receptividad'); }),
-                        icon: Icon(n <= (int.tryParse(_receptividad ?? '') ?? 0) ? Icons.star_rounded : Icons.star_outline_rounded, color: Colores.oro),
+    final nombreZona = s.nombreZona(_zona);
+    final elegidas = s.manzanas.where((m) => _manzanas.contains(m.id)).map((m) => m.codigo).toList();
+    final casos = [_enfermo, _sordo, _consejeria].where((c) => c).length;
+    final ninos = int.tryParse(_t('ninos'));
+    bool falta(List<String> k) => k.any(_errores.containsKey);
+    bool tiene(List<String> k) => r != null && k.any((c) => _t(c).isNotEmpty);
+    Widget mensaje(String c) => Padding(padding: const EdgeInsets.only(top: 6), child: Text(_errores[c]!, style: TextStyle(color: esquema.error)));
+    return FormularioUnico(
+      titulo: _corrigiendo ? 'Corregir jornada' : 'Nueva jornada',
+      resumen: '${_manzanas.length} ${_manzanas.length == 1 ? 'manzana' : 'manzanas'}',
+      textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar jornada',
+      enviando: _enviando,
+      vuelta: _vuelta,
+      foto: _foto,
+      guardar: _guardar,
+      guardarOtro: _corrigiendo ? null : () => _guardar(otro: true),
+      hijos: [
+        LineaContexto(
+          texto: '${textoFecha(_fecha)}, ${nombreZona.isEmpty ? 'elija la zona' : nombreZona.replaceAll(' ', '\u00a0')}',
+          abierta: _zona == null,
+          conError: falta(['fecha', 'zona']),
+          hijos: [
+            SelectorFecha(etiqueta: 'Fecha de la jornada', valor: _fecha, error: _errores['fecha'], alCambiar: (f) => setState(() { _fecha = f; _errores.remove('fecha'); })),
+            SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona && !_corrigiendo, error: _errores['zona'],
+                alCambiar: (z) {
+                  if (z == _zona) return;
+                  setState(() { _zona = z; _manzanas.clear(); _errores.remove('zona'); });
+                }),
+          ],
+        ),
+        Seccion('Manzanas trabajadas', detalle: 'Toque en el mapa las manzanas evangelizadas. Acerque con dos dedos.', [
+          PuntoError(
+            _errores['manzanas'],
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (zona.isEmpty)
+                const Text('Primero elija la zona, arriba en «Cambiar».')
+              else
+                // La clave encuadra de nuevo al cambiar de zona. Un dedo sobre el mapa sigue desplazando la pantalla.
+                MapaBase(key: ValueKey(_zona), zonas: zona, manzanas: s.manzanas.where((m) => m.zonaId == _zona).toList(), seleccion: _manzanas, alTocar: _tocarMapa, alto: 300, arrastrar: false),
+              if (elegidas.isNotEmpty) Aviso('${elegidas.length == 1 ? 'Elegida' : 'Elegidas'}: ${elegidas.join(', ')}'),
+              if (_errores['manzanas'] != null) mensaje('manzanas'),
+            ]),
+          ),
+        ]),
+        Seccion('Resultado', [
+          contador('hogares', 'Hogares visitados'),
+          contador('personas', 'Personas contactadas'),
+          contador('aceptan', 'Aceptaron otra visita'),
+          const SizedBox(height: 10),
+          campo('resultado', 'Resultado espiritual', lineas: 3),
+          PuntoError(
+            _errores['receptividad'],
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Etiqueta('Receptividad del sector (1 baja, 5 alta)'),
+              Row(children: [
+                for (var n = 1; n <= 5; n++) ...[
+                  if (n > 1) const SizedBox(width: 8),
+                  Expanded(
+                    child: MergeSemantics(
+                      child: Semantics(
+                        selected: _receptividad == '$n',
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            backgroundColor: _receptividad == '$n' ? esquema.primary : null,
+                            foregroundColor: _receptividad == '$n' ? esquema.onPrimary : null,
+                          ),
+                          onPressed: () => setState(() { _receptividad = '$n'; _errores.remove('receptividad'); }),
+                          child: Text('$n', style: const TextStyle(fontSize: 18)),
+                        ),
                       ),
-                  ]),
-                  if (_errores['receptividad'] != null) Text(_errores['receptividad']!, style: const TextStyle(color: Colores.peligro)),
-                  const SizedBox(height: 14),
-                  Desplegable('Dificultades encontradas', _dificultad, dificultades, (v) => setState(() { _dificultad = v; _errores.remove('dificultad'); }), error: _errores['dificultad']),
-                  if (_dificultad == 'otra') campo('dificultad_otra', 'Describa la dificultad'),
-                  campo('sugerencias', 'Sugerencias (opcional)', lineas: 2),
-                ]),
+                    ),
+                  ),
+                ],
               ]),
-        ],
-      ),
+              if (_errores['receptividad'] != null) mensaje('receptividad'),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Desplegable('Dificultades', _dificultad, dificultades, (v) => setState(() { _dificultad = v; _errores..remove('dificultad')..remove('dificultad_otra'); }), error: _errores['dificultad']),
+          if (_dificultad == 'otra') campo('dificultad_otra', 'Describa la dificultad'),
+        ]),
+        Plegable(
+          titulo: 'Responsable y coordinador',
+          resumen: _t('responsable').isEmpty ? 'Falta' : _t('responsable'),
+          abierto: _t('responsable').isEmpty || _t('coordinador').isEmpty,
+          conError: falta(['responsable', 'coordinador']),
+          hijos: [campo('responsable', 'Nombre del responsable'), campo('coordinador', 'Nombre del coordinador de zona')],
+        ),
+        Plegable(
+          titulo: 'Visitas y dirección',
+          resumen: _t('nombres').isNotEmpty ? _t('nombres') : _t('direccion').isNotEmpty ? _t('direccion') : 'Opcional',
+          abierto: tiene(['nombres', 'direccion']),
+          hijos: [campo('nombres', 'Nombres de quienes aceptaron visita', lineas: 2), campo('direccion', 'Dirección o referencia')],
+        ),
+        Plegable(
+          titulo: 'Casos especiales',
+          resumen: casos == 0 ? 'Opcional' : '$casos ${casos == 1 ? 'marcado' : 'marcados'}',
+          abierto: casos > 0,
+          conError: falta(['caso']),
+          hijos: [
+            Casilla('Persona enferma que requiere visita', _enfermo, (v) => setState(() => _enfermo = v)),
+            Casilla('Persona sorda', _sordo, (v) => setState(() => _sordo = v)),
+            Casilla('Consejería o visitación especial', _consejeria, (v) => setState(() => _consejeria = v)),
+            if (casos > 0) campo('caso', 'Describa brevemente el caso', lineas: 2),
+          ],
+        ),
+        Plegable(
+          titulo: 'Evangelismo a niños',
+          resumen: !_evangelismoNinos ? 'Opcional' : ninos == null ? 'Falta' : '$ninos ${ninos == 1 ? 'niño' : 'niños'}',
+          abierto: _evangelismoNinos,
+          conError: falta(['ninos']),
+          hijos: [
+            Casilla('Se realizó evangelismo a niños', _evangelismoNinos, (v) => setState(() { _evangelismoNinos = v; _errores.remove('ninos'); })),
+            if (_evangelismoNinos) contador('ninos', 'Niños alcanzados (aproximado)'),
+          ],
+        ),
+        Plegable(
+          titulo: 'Sugerencias',
+          resumen: _t('sugerencias').isEmpty ? 'Opcional' : _t('sugerencias'),
+          abierto: tiene(['sugerencias']),
+          hijos: [campo('sugerencias', 'Sugerencias', lineas: 2)],
+        ),
+      ],
     );
   }
 }

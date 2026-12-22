@@ -206,12 +206,16 @@ class Casilla extends StatelessWidget {
         color: valor ? color.withValues(alpha: 0.08) : null,
         border: Border.all(color: valor ? color : const Color(0xFFCFD5E3), width: 1.5),
       ),
-      child: CheckboxListTile(
-        value: valor,
-        onChanged: (v) => alCambiar(v ?? false),
-        title: Text(texto, style: const TextStyle(fontWeight: FontWeight.w600)),
-        controlAffinity: ListTileControlAffinity.leading,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      // El Material propio deja ver la onda al tocar sobre el fondo de la casilla.
+      child: Material(
+        type: MaterialType.transparency,
+        child: CheckboxListTile(
+          value: valor,
+          onChanged: (v) => alCambiar(v ?? false),
+          title: Text(texto, style: const TextStyle(fontWeight: FontWeight.w600)),
+          controlAffinity: ListTileControlAffinity.leading,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       ),
     );
   }
@@ -324,6 +328,8 @@ class Desplegable extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 14),
         child: DropdownButtonFormField<String>(
           initialValue: valor == null || valor!.isEmpty ? null : valor,
+          // Una opción larga con letra grande se recorta en vez de salirse.
+          isExpanded: true,
           items: [for (final o in opciones.entries) DropdownMenuItem(value: o.key, child: Text(o.value))],
           onChanged: alCambiar,
           decoration: InputDecoration(labelText: etiqueta, errorText: error),
@@ -371,6 +377,8 @@ class BotonUbicacion extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PuntoError(error, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         OutlinedButton.icon(
+          // Con letra grande el texto baja de línea: que no toque el borde.
+          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
           onPressed: buscando ? null : alTocar,
           icon: const Icon(Icons.my_location),
           label: Text(buscando ? 'Buscando ubicación...' : opcional ? 'Usar mi ubicación (opcional)' : 'Usar mi ubicación'),

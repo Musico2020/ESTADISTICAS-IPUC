@@ -35,9 +35,9 @@ Color colorSeccion(SeccionRegistro s) => switch (s) {
 const letraTitulo = 'BricolageGrotesque';
 
 /// Tema de la app: azul noche en las barras, dorado en la acción principal (FilledButton) y azul en lo demás.
-ThemeData temaIpuc({Color? acento, Brightness brillo = Brightness.light}) {
+ThemeData temaIpuc({Brightness brillo = Brightness.light}) {
   final oscuro = brillo == Brightness.dark;
-  final azul = acento ?? (oscuro ? const Color(0xFFA9C1FF) : Colores.azul);
+  final azul = oscuro ? const Color(0xFFA9C1FF) : Colores.azul;
   final superficie = oscuro ? const Color(0xFF121D42) : Colors.white;
   final texto = oscuro ? const Color(0xFFEEF2FB) : Colores.texto;
   final esquema = ColorScheme.fromSeed(
@@ -98,6 +98,7 @@ ThemeData temaIpuc({Color? acento, Brightness brillo = Brightness.light}) {
       errorBorder: borde.copyWith(borderSide: BorderSide(color: esquema.error, width: 1.5)),
       focusedErrorBorder: borde.copyWith(borderSide: BorderSide(color: esquema.error, width: 2)),
       labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+      errorMaxLines: 3,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -125,13 +126,4 @@ ThemeData temaIpuc({Color? acento, Brightness brillo = Brightness.light}) {
     ),
     chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99))),
   );
-}
-
-/// Aplica el color de una sección a todo lo que va dentro.
-class ConSeccion extends StatelessWidget {
-  const ConSeccion(this.color, this.child, {super.key});
-  final Color color;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Theme(data: temaIpuc(acento: color, brillo: Theme.of(context).brightness), child: child);
 }

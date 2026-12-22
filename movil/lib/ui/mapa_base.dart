@@ -39,6 +39,7 @@ class MapaBase extends StatelessWidget {
     this.alto = 320,
     this.satelite = false,
     this.porZona = false,
+    this.arrastrar = true,
   });
 
   final List<Zona> zonas;
@@ -53,6 +54,8 @@ class MapaBase extends StatelessWidget {
   final double alto;
   final bool satelite;
   final bool porZona;
+  /// En false, un dedo desplaza la pantalla y no el mapa: se mueve y se acerca con dos. Para mapas dentro de un formulario.
+  final bool arrastrar;
 
   void _verResumen(BuildContext context, PuntoMapa p) => showModalBottomSheet<void>(
         context: context,
@@ -89,6 +92,7 @@ class MapaBase extends StatelessWidget {
             initialCenter: marcador ?? const LatLng(10.4625, -73.2585),
             initialZoom: marcador != null ? 18 : 15,
             maxZoom: 20,
+            interactionOptions: InteractionOptions(flags: arrastrar ? InteractiveFlag.all : InteractiveFlag.all & ~InteractiveFlag.drag & ~InteractiveFlag.flingAnimation),
             initialCameraFit: marcador == null && todos.length > 2
                 ? CameraFit.bounds(bounds: LatLngBounds.fromPoints(todos), padding: const EdgeInsets.all(16))
                 : null,

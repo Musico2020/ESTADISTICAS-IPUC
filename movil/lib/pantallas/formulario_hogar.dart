@@ -1,19 +1,22 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
+import '../ui/formulario.dart';
 import '../ui/mapa_casa.dart';
-import '../ui/pasos.dart';
-import '../ui/tema.dart';
 import 'sesion.dart';
 
 /// BIS: registro del hogar visitado con toda su familia.
 class FormularioHogar extends StatefulWidget {
-  const FormularioHogar({super.key, required this.sesion, this.registro});
+  const FormularioHogar({super.key, required this.sesion, this.registro, this.gps = ubicacionActual});
   final Sesion sesion;
   final Map<String, dynamic>? registro;
+  /// Cómo pedir la ubicación; las pruebas la reemplazan.
+  final Future<(LatLng?, int?, String?)> Function() gps;
   @override
   State<FormularioHogar> createState() => _FormularioHogarState();
 }
@@ -33,6 +36,9 @@ class _FormularioHogarState extends State<FormularioHogar> {
   bool _gps = false;
   bool _enviando = false;
   Map<String, String> _errores = {};
+  int _vuelta = 0;
+  // Sube cuando la persona cambia de punto o zona: lo que responda tarde (GPS o dirección) se descarta.
+  final _vigencia = ValueNotifier(0);
 
   static Map<String, TextEditingController> _controles() => {for (final k in ['nombre', 'edad', 'telefono', 'peticion', 'colegio', 'grado', 'salud', 'talla']) k: TextEditingController()};
 
@@ -41,6 +47,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
   @override
   void initState() {
     super.initState();
+    _vigencia.addListener(_soltarGps);
     final r = widget.registro;
     if (r == null) return;
     String t(Object? v) => (v as String?) ?? '';
@@ -73,7 +80,11 @@ class _FormularioHogarState extends State<FormularioHogar> {
 
   @override
   void dispose() {
+    _vigencia.dispose();
     _focoDireccion.dispose();
+    for (final c in [..._c.values, for (final t in _textos) ...t.values]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -94,6 +105,35 @@ class _FormularioHogarState extends State<FormularioHogar> {
     }
   }
 
+  /// Lo que se puede cambiar: si difiere de como se abrió, al salir se pregunta.
+  String _foto() {
+    _sincronizar();
+    return jsonEncode([
+      _zona, for (final c in _c.values) c.text, _oracion, _autorizacion, _estado, _ubicacion?.latitude, _ubicacion?.longitude, _precision,
+      for (final i in _integrantes)
+        [i.id, i.nombre, i.edad, i.parentesco, i.telefono, i.peticion, i.enfermo, i.pideOracion, i.entregoVida, i.estado, i.colegio, i.grado, i.salud, i.talla, i.escuelaDominical],
+    ]);
+  }
+
+  /// Deja el formulario listo para otro hogar de la misma zona.
+  void _limpiar() {
+    _vigencia.value++;
+    FocusManager.instance.primaryFocus?.unfocus();
+    for (final c in _c.values) {
+      c.clear();
+    }
+    setState(() {
+      _integrantes..clear()..add(Integrante());
+      _textos..clear()..add(_controles());
+      _ubicacion = null;
+      _precision = null;
+      _oracion = _autorizacion = false;
+      _estado = 'nuevo';
+      _errores = {};
+      _vuelta++;
+    });
+  }
+
   void _agregar() => setState(() {
         _integrantes.add(Integrante());
         _textos.add(_controles());
@@ -112,9 +152,9 @@ class _FormularioHogarState extends State<FormularioHogar> {
           title: Text('¿Quitar a $nombre?'),
           content: const Text('Al guardar la corrección se borrará su ficha y sus visitas.'),
           actions: [
-            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancelar')),
+            TextButton(style: TextButton.styleFrom(minimumSize: const Size(64, 48)), onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancelar')),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colores.peligro),
+              style: TextButton.styleFrom(minimumSize: const Size(64, 48), foregroundColor: Theme.of(c).colorScheme.error),
               onPressed: () => Navigator.of(c).pop(true),
               child: const Text('Quitar'),
             ),
@@ -138,14 +178,22 @@ class _FormularioHogarState extends State<FormularioHogar> {
     setState(() {
       _ubicacion = p;
       _precision = precision;
-      if (widget.sesion.eligeZona && zona != null) _zona = zona.id;
+      if (widget.sesion.eligeZona && zona != null) {
+        _zona = zona.id;
+        _errores = {..._errores}..remove('zona');
+      }
     });
   }
 
+  void _soltarGps() {
+    if (mounted && _gps) setState(() => _gps = false);
+  }
+
   Future<void> _usarGps() async {
+    final turno = ++_vigencia.value;
     setState(() => _gps = true);
-    final (punto, precision, error) = await ubicacionActual();
-    if (!mounted) return;
+    final (punto, precision, error) = await widget.gps();
+    if (!mounted || turno != _vigencia.value) return;
     setState(() => _gps = false);
     if (punto != null) {
       _ubicar(punto, precision);
@@ -154,20 +202,17 @@ class _FormularioHogarState extends State<FormularioHogar> {
     }
   }
 
-  Map<String, String> _validar([Set<String>? campos]) {
+  bool _validar() {
     _sincronizar();
     final e = validarHogar(zonaId: _zona, familia: _t('familia'), direccion: _t('direccion'), telefono: _t('telefono'),
         pideOracion: _oracion, peticion: _t('peticion'), autorizacion: _autorizacion, integrantes: _integrantes);
-    // Solo se marcan los errores del paso que se está revisando.
-    setState(() => _errores = campos == null ? e : {for (final k in e.keys) if (campos.contains(k)) k: e[k]!});
-    return e;
+    setState(() => _errores = e);
+    if (e.isNotEmpty) irAlPrimerError(context);
+    return e.isEmpty;
   }
 
-  Future<void> _guardar() async {
-    if (_validar().isNotEmpty) {
-      avisar(context, 'Revise los campos marcados', error: true);
-      return;
-    }
+  Future<void> _guardar({bool otro = false}) async {
+    if (!_validar()) return;
     String? o(String k) => _t(k).isEmpty ? null : _t(k);
     setState(() => _enviando = true);
     try {
@@ -179,10 +224,16 @@ class _FormularioHogarState extends State<FormularioHogar> {
         'estado_seguimiento': _estado, 'notas': o('notas'),
       }, [for (final i in _integrantes) i.aFila()]);
       if (!mounted) return;
-      avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Hogar guardado con ${_integrantes.length} integrantes.');
-      Navigator.of(context).pop(true);
+      if (otro) {
+        avisar(context, 'Hogar guardado. Ya puede registrar el siguiente.');
+        _limpiar();
+      } else {
+        final n = _integrantes.length;
+        avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Hogar guardado con $n ${n == 1 ? 'integrante' : 'integrantes'}.');
+        Navigator.of(context).pop(true);
+      }
     } on SinPermiso {
-      if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
+      if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar este hogar.', error: true);
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
     }
@@ -191,18 +242,18 @@ class _FormularioHogarState extends State<FormularioHogar> {
 
   Widget _integrante(int n) {
     final i = _integrantes[n], t = _textos[n];
-    const color = Colores.vis;
     String? err(String c) => _errores['i$n.$c'];
     void limpiar(String c) => _quitar('i$n.$c');
+    // La clave va con la persona: al quitar a alguien, los demás conservan lo escrito y lo abierto.
     return Card(
+      key: ObjectKey(i),
       margin: const EdgeInsets.only(bottom: 12),
-      color: color.withValues(alpha: 0.04),
+      color: Theme.of(context).colorScheme.surface,
+      semanticContainer: false,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            CircleAvatar(radius: 14, backgroundColor: color, child: Text('${n + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
-            const SizedBox(width: 10),
             Expanded(
               child: ListenableBuilder(
                 listenable: t['nombre']!,
@@ -211,51 +262,41 @@ class _FormularioHogarState extends State<FormularioHogar> {
               ),
             ),
             if (_integrantes.length > 1)
-              IconButton(tooltip: 'Quitar integrante ${n + 1}', icon: const Icon(Icons.delete_outline, color: Colores.peligro), onPressed: () => _quitarIntegrante(n)),
+              IconButton(tooltip: 'Quitar integrante ${n + 1}', icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error), onPressed: () => _quitarIntegrante(n)),
           ]),
           const SizedBox(height: 10),
           Campo('Nombre completo', t['nombre']!, error: err('nombre'), alCambiar: () => limpiar('nombre')),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 110, child: Campo('Edad', t['edad']!, numero: true, error: err('edad'), alCambiar: () { limpiar('edad'); _quitar('autorizacion'); setState(() => i.edad = t['edad']!.text); })),
+            SizedBox(width: 96, child: Campo('Edad', t['edad']!, numero: true, error: err('edad'), alCambiar: () { limpiar('edad'); _quitar('autorizacion'); setState(() => i.edad = t['edad']!.text); })),
             const SizedBox(width: 10),
             Expanded(
               child: Desplegable('Parentesco', i.parentesco, {for (final p in parentescos) p: p}, (v) => setState(() { i.parentesco = v; limpiar('parentesco'); }), error: err('parentesco')),
             ),
           ]),
-          Campo('Teléfono (opcional)', t['telefono']!, teclado: TextInputType.phone, error: err('telefono'), alCambiar: () => limpiar('telefono')),
-          SiNo('¿Está enfermo?', i.enfermo, (v) => setState(() => i.enfermo = v)),
-          SiNo('¿Pide oración?', i.pideOracion, (v) => setState(() => i.pideOracion = v)),
-          if (i.pideOracion) Campo('Petición de oración', t['peticion']!, error: err('peticion'), alCambiar: () => limpiar('peticion')),
-          SiNo('¿Se entregó a Cristo?', i.entregoVida, (v) => setState(() => i.entregoVida = v)),
-          Desplegable('Seguimiento', i.estado, estadosSeguimiento, (v) => setState(() => i.estado = v ?? 'nuevo')),
-          if (i.esMenor)
-            Container(
-              margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colores.vis.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colores.vis.withValues(alpha: 0.4), width: 1.5),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 10),
-                  child: Row(children: [
-                    Icon(Icons.child_care, color: Colores.vis, size: 18),
-                    SizedBox(width: 6),
-                    Text('Ficha del niño (BIS niños)', style: TextStyle(fontWeight: FontWeight.w800, color: Colores.vis)),
-                  ]),
-                ),
-                Campo('Colegio (opcional)', t['colegio']!),
-                Row(children: [
-                  Expanded(child: Campo('Grado', t['grado']!, ayuda: 'Ej: 3°')),
-                  const SizedBox(width: 10),
-                  Expanded(child: Campo('Talla de ropa', t['talla']!)),
-                ]),
-                Campo('Salud o necesidades especiales', t['salud']!, ayuda: 'Ej: asma, necesita lentes'),
+          Plegable(
+            titulo: 'Más datos',
+            resumen: i.esMenor ? 'Colegio, salud' : 'Teléfono, oración',
+            abierto: i.enfermo || i.pideOracion || i.entregoVida || i.estado != 'nuevo' || i.escuelaDominical ||
+                [i.telefono, i.peticion, i.colegio, i.grado, i.salud, i.talla].any((v) => v.trim().isNotEmpty),
+            conError: err('telefono') != null || err('peticion') != null,
+            hijos: [
+              Campo('Teléfono', t['telefono']!, teclado: TextInputType.phone, error: err('telefono'), alCambiar: () => limpiar('telefono')),
+              SiNo('¿Está enfermo?', i.enfermo, (v) => setState(() => i.enfermo = v)),
+              SiNo('¿Pide oración?', i.pideOracion, (v) => setState(() => i.pideOracion = v)),
+              if (i.pideOracion) Campo('Petición de oración', t['peticion']!, error: err('peticion'), alCambiar: () => limpiar('peticion')),
+              SiNo('¿Se entregó a Cristo?', i.entregoVida, (v) => setState(() => i.entregoVida = v)),
+              Desplegable('Seguimiento', i.estado, estadosSeguimiento, (v) => setState(() => i.estado = v ?? 'nuevo')),
+              if (i.esMenor) ...[
+                const Etiqueta('Ficha del niño (BIS niños)'),
+                Campo('Colegio', t['colegio']!),
+                // Uno debajo del otro: en dos columnas las etiquetas se cortaban.
+                Campo('Grado', t['grado']!, ayuda: 'Ej: 3°'),
+                Campo('Talla de ropa', t['talla']!),
+                Campo('Salud o cuidados', t['salud']!, ayuda: 'Ej: asma, necesita lentes'),
                 SiNo('¿Va a la escuela dominical?', i.escuelaDominical, (v) => setState(() => i.escuelaDominical = v)),
-              ]),
-            ),
+              ],
+            ],
+          ),
         ]),
       ),
     );
@@ -264,63 +305,75 @@ class _FormularioHogarState extends State<FormularioHogar> {
   @override
   Widget build(BuildContext context) {
     final s = widget.sesion;
+    final r = widget.registro;
     _sincronizar();
+    final n = _integrantes.length;
     final menores = _integrantes.where((i) => i.esMenor).length;
-    Campo campo(String k, String etiqueta, {int lineas = 1, String? ayuda, TextInputType? teclado, IconData? icono, FocusNode? foco}) =>
-        Campo(etiqueta, _c[k]!, lineas: lineas, ayuda: ayuda, teclado: teclado, icono: icono, foco: foco, error: _errores[k], alCambiar: () => _quitar(k));
-    final camposIntegrantes = {'integrantes', for (var n = 0; n < _integrantes.length; n++) for (final c in ['nombre', 'edad', 'parentesco', 'telefono', 'peticion']) 'i$n.$c'};
-    return ConSeccion(
-      Colores.vis,
-      FormularioPorPasos(
-        titulo: _corrigiendo ? 'Corregir hogar' : 'BIS: hogar visitado',
-        textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar hogar',
-        enviando: _enviando,
-        validar: _validar,
-        guardar: _guardar,
-        pasos: [
-          Paso('El hogar', campos: const {'familia', 'direccion', 'telefono', 'zona'}, () => [
-                Seccion('El hogar', icono: Icons.home, detalle: 'La casa que se visitó', [
-                  campo('familia', 'Familia', icono: Icons.family_restroom, ayuda: 'Ej: Familia Pérez Gómez'),
-                  SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: (z) => setState(() { _zona = z; _errores.remove('zona'); })),
-                  campo('direccion', 'Dirección', icono: Icons.place, ayuda: 'Ej: Calle 17 # 20-15', foco: _focoDireccion),
-                  BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, alUbicar: (p) => _ubicar(p, null)),
-                  campo('telefono', 'Teléfono del hogar (opcional)', teclado: TextInputType.phone, icono: Icons.phone),
-                  campo('atendio', 'Quién recibió la visita (opcional)', ayuda: 'Ej: la abuela, señora Carmen'),
-                  BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),
-                  MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null), alto: 240),
-                ]),
-              ]),
-          Paso('Familia', campos: camposIntegrantes, () => [
-                Seccion('Integrantes de la familia', icono: Icons.groups, detalle: 'Todos los que viven en el hogar, incluidos los niños', [
-                  if (_errores['integrantes'] != null) Text(_errores['integrantes']!, style: const TextStyle(color: Colores.peligro)),
-                  for (var n = 0; n < _integrantes.length; n++) _integrante(n),
-                  OutlinedButton.icon(onPressed: _agregar, icon: const Icon(Icons.person_add), label: const Text('Agregar integrante')),
-                ]),
-              ]),
-          Paso('Necesidad y oración', campos: const {'peticion', 'autorizacion'}, () => [
-                Seccion('Necesidad y oración del hogar', icono: Icons.healing, [
-                  campo('calamidad', 'Calamidad o necesidad (opcional)', lineas: 3, ayuda: 'Ej: perdieron la casa en la creciente'),
-                  SiNo('¿El hogar pide oración?', _oracion, (v) => setState(() => _oracion = v)),
-                  if (_oracion) campo('peticion', 'Petición del hogar', lineas: 2),
-                  Desplegable('Seguimiento del hogar', _estado, estadosSeguimiento, (v) => setState(() => _estado = v ?? 'nuevo')),
-                  campo('notas', 'Notas (opcional)', lineas: 2),
-                ]),
-                if (menores > 0)
-                  Seccion('Autorización para los menores', icono: Icons.verified_user, detalle: '$menores ${menores == 1 ? 'menor' : 'menores'} de edad en el hogar', [
-                    Casilla('El adulto responsable autorizó que la iglesia guarde los datos de los menores de este hogar para su acompañamiento espiritual y social (Ley 1581 de 2012).',
-                        _autorizacion, (v) => setState(() { _autorizacion = v; _errores.remove('autorizacion'); })),
-                    if (_errores['autorizacion'] != null) Text(_errores['autorizacion']!, style: const TextStyle(color: Colores.peligro)),
-                  ]),
-                Resumen([
-                  ('Familia', _t('familia').isEmpty ? '-' : _t('familia')),
-                  ('Integrantes', '${_integrantes.length}'),
-                  ('Niños y jóvenes', '$menores'),
-                  ('Enfermos', '${_integrantes.where((i) => i.enfermo).length}'),
-                  ('Ubicación', _ubicacion == null ? 'Sin marcar' : 'Lista'),
-                ]),
-              ]),
-        ],
-      ),
+    final zona = s.nombreZona(_zona);
+    final error = Theme.of(context).colorScheme.error;
+    Campo campo(String k, String etiqueta, {int lineas = 1, String? ayuda, TextInputType? teclado, FocusNode? foco}) =>
+        Campo(etiqueta, _c[k]!, lineas: lineas, ayuda: ayuda, teclado: teclado, foco: foco, error: _errores[k], alCambiar: () => _quitar(k));
+    bool tiene(List<String> k) => r != null && k.any((c) => _t(c).isNotEmpty);
+    return FormularioUnico(
+      titulo: _corrigiendo ? 'Corregir hogar' : 'Nuevo hogar BIS',
+      resumen: '$n ${n == 1 ? 'integrante' : 'integrantes'}${menores == 0 ? '' : ' ($menores ${menores == 1 ? 'menor' : 'menores'})'}',
+      textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar hogar',
+      enviando: _enviando,
+      vuelta: _vuelta,
+      foto: _foto,
+      guardar: _guardar,
+      guardarOtro: _corrigiendo ? null : () => _guardar(otro: true),
+      hijos: [
+        LineaContexto(
+          texto: zona.isEmpty ? 'Elija la zona' : zona,
+          abierta: _zona == null,
+          conError: _errores.containsKey('zona'),
+          hijos: [
+            SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'],
+                alCambiar: (z) { _vigencia.value++; setState(() { _zona = z; _errores.remove('zona'); }); }),
+          ],
+        ),
+        Seccion('El hogar', [
+          campo('familia', 'Familia', ayuda: 'Ej: Familia Pérez Gómez'),
+          campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15', foco: _focoDireccion),
+          BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
+          BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),
+          MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p, null); }, alto: 200),
+        ]),
+        Seccion('Integrantes de la familia', detalle: 'Todos los que viven en el hogar, incluidos los niños', [
+          PuntoError(_errores['integrantes'],
+              child: _errores['integrantes'] == null ? const SizedBox() : Text(_errores['integrantes']!, style: TextStyle(color: error))),
+          for (var i = 0; i < n; i++) _integrante(i),
+          OutlinedButton.icon(onPressed: _agregar, icon: const Icon(Icons.person_add), label: const Text('Agregar integrante')),
+        ]),
+        if (menores > 0)
+          Seccion('Autorización para los menores', detalle: '$menores ${menores == 1 ? 'menor' : 'menores'} de edad en el hogar', [
+            PuntoError(_errores['autorizacion'],
+                child: Casilla('El adulto responsable autorizó que la iglesia guarde los datos de los menores de este hogar para su acompañamiento espiritual y social (Ley 1581 de 2012).',
+                    _autorizacion, (v) => setState(() { _autorizacion = v; _errores.remove('autorizacion'); }))),
+            if (_errores['autorizacion'] != null) Text(_errores['autorizacion']!, style: TextStyle(color: error)),
+          ]),
+        Plegable(
+          titulo: 'Contacto del hogar',
+          resumen: _t('telefono').isNotEmpty ? _t('telefono') : _t('atendio').isNotEmpty ? _t('atendio') : 'Opcional',
+          abierto: tiene(['telefono', 'atendio']),
+          conError: _errores.containsKey('telefono'),
+          hijos: [campo('telefono', 'Teléfono del hogar', teclado: TextInputType.phone), campo('atendio', 'Quién recibió la visita', ayuda: 'Ej: la abuela, señora Carmen')],
+        ),
+        Plegable(
+          titulo: 'Necesidad y seguimiento',
+          resumen: _oracion ? 'Pide oración' : _t('calamidad').isNotEmpty ? _t('calamidad') : 'Opcional',
+          abierto: tiene(['calamidad', 'peticion', 'notas']) || _oracion || _estado != 'nuevo',
+          conError: _errores.containsKey('peticion'),
+          hijos: [
+            campo('calamidad', 'Calamidad o necesidad', lineas: 3, ayuda: 'Ej: perdieron la casa en la creciente'),
+            SiNo('¿El hogar pide oración?', _oracion, (v) => setState(() => _oracion = v)),
+            if (_oracion) campo('peticion', 'Petición del hogar', lineas: 2),
+            Desplegable('Seguimiento del hogar', _estado, estadosSeguimiento, (v) => setState(() => _estado = v ?? 'nuevo')),
+            campo('notas', 'Notas', lineas: 2),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -138,7 +138,7 @@ class _FormularioUnicoState extends State<FormularioUnico> {
                   if (guardarOtro != null) ...[
                     Expanded(
                       child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
                         onPressed: enviando ? null : guardarOtro,
                         child: const Text('Guardar y registrar otro', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.1)),
                       ),
@@ -147,7 +147,7 @@ class _FormularioUnicoState extends State<FormularioUnico> {
                   ],
                   Expanded(
                     child: FilledButton(
-                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
                       onPressed: enviando ? null : guardar,
                       child: Text(enviando ? 'Guardando...' : textoGuardar, textAlign: TextAlign.center),
                     ),
