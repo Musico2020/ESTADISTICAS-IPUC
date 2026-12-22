@@ -7,6 +7,7 @@ import 'package:evangelismo_ipuc/pantallas/formulario_culto.dart';
 import 'package:evangelismo_ipuc/pantallas/sesion.dart';
 import 'package:evangelismo_ipuc/ui/campos.dart';
 import 'package:evangelismo_ipuc/ui/mapa_base.dart';
+import 'package:evangelismo_ipuc/ui/mapa_casa.dart';
 import 'package:evangelismo_ipuc/ui/tema.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -529,6 +530,105 @@ void main() {
     await pulsar(t, find.text('Enfermos y observaciones'));
     await pulsar(t, find.bySemanticsLabel(RegExp(r'Hubo personas enfermas\?: Sí')));
     expect(t.takeException(), isNull);
+  });
+
+
+  testWidgets('en el mismo formulario, registrar otro no hereda nada de lo llenado', (t) async {
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    for (var n = 0; n < 3; n++) {
+      await escribir(t, find.descendant(of: find.byType(Contador).at(n), matching: find.byType(TextField)), '${n + 2}');
+    }
+    await escribir(t, campo('Ofrenda (pesos)'), '5000');
+    await pulsar(t, find.text('Nombres de asistentes'));
+    await escribir(t, campo('Nombre del hermano'), 'Ana Ruiz');
+    await pulsar(t, find.byTooltip('Agregar').first);
+    await escribir(t, campo('Nombre del amigo'), 'Luis Gil');
+    await pulsar(t, find.byTooltip('Agregar').last);
+    await escribir(t, campo('Teléfono (opcional)'), '3001112233');
+    await pulsar(t, find.text('Dueño de la casa'));
+    await escribir(t, campo('Nombre del dueño'), 'Don José');
+    await pulsar(t, find.text('Enfermos y observaciones'));
+    await pulsar(t, find.bySemanticsLabel(RegExp(r'Hubo personas enfermas\?: Sí')));
+    await pulsar(t, find.bySemanticsLabel(RegExp(r'Se oró por ellas\?: Sí')));
+    await escribir(t, campo('Observaciones'), 'Algo');
+    await tocar(t, 'Guardar y registrar otro');
+    await t.pumpAndSettle();
+    expect(repo.culto, containsPair('se_oro_enfermos', true));
+    expect(repo.asistentes, hasLength(2));
+    repo.culto = null;
+    await pulsar(t, find.text('Carrera 21 # 17-08'));
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(repo.culto, {
+      'zona_id': 'z1', 'fecha': hoyIso(), 'direccion': 'Carrera 21 # 17-08', 'dueno_casa': null, 'lat': _enZona2.latitude, 'lon': _enZona2.longitude,
+      'precision_m': null, 'hermanos_sin_nombre': 0, 'amigos_sin_nombre': 0, 'ninos': 0, 'ofrenda': 0, 'hubo_enfermos': false, 'se_oro_enfermos': false,
+      'observaciones': null,
+    });
+    expect(repo.asistentes, isEmpty);
+  });
+
+  testWidgets('quitar el aviso de la casa no crea de nuevo los botones ni el mapa', (t) async {
+    await abrir(t);
+    await tocar(t, 'Carrera 21 # 17-08');
+    await escribir(t, campo('Dirección de la casa'), 'Otra');
+    final antes = [for (final tipo in [BotonDireccion, MapaConCasa]) t.state(find.byType(tipo))];
+    final boton = t.element(find.byType(BotonUbicacion));
+    // Un punto dentro de la zona quita a la vez los dos avisos.
+    t.widget<MapaBase>(find.byType(MapaBase)).alTocar!(_enZona1);
+    await t.pumpAndSettle();
+    expect(find.textContaining('El punto es de'), findsNothing);
+    expect(find.textContaining('fuera de'), findsNothing);
+    expect([for (final tipo in [BotonDireccion, MapaConCasa]) t.state(find.byType(tipo))], antes);
+    expect(t.element(find.byType(BotonUbicacion)), same(boton));
+  });
+
+  Future<void> escribirNombres(WidgetTester t) async {
+    await pulsar(t, find.text('Nombres de asistentes'));
+    await escribir(t, campo('Nombre del hermano'), ' Ana Ruiz ');
+    await escribir(t, campo('Nombre del amigo'), 'Luis Gil');
+  }
+
+  testWidgets('un nombre escrito sin agregar cuenta como cambio y no se pierde al plegar', (t) async {
+    await abrir(t);
+    await escribirNombres(t);
+    await pulsar(t, find.text('Nombres de asistentes'));
+    expect(find.byType(TextField).evaluate().length, lessThan(8));
+    await cerrar(t);
+    expect(find.text(pregunta), findsOneWidget);
+    await pulsar(t, find.text('Seguir aquí'));
+    await pulsar(t, find.text('Nombres de asistentes'));
+    expect(t.widget<TextField>(campo('Nombre del amigo')).controller!.text, 'Luis Gil');
+  });
+
+  testWidgets('al guardar se agregan los nombres escritos, sin repetir, y quedan a la vista si falla', (t) async {
+    await abrir(t);
+    await escribirNombres(t);
+    await pulsar(t, find.byTooltip('Agregar').first);
+    await escribir(t, campo('Nombre del hermano'), 'ana ruiz');
+    await pulsar(t, find.text('Nombres de asistentes'));
+    // Falta la dirección: no guarda, pero el amigo ya está en la lista (una vez) y la parte abierta.
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(repo.culto, isNull);
+    expect(find.text('Ana Ruiz'), findsOneWidget);
+    expect(find.text('Luis Gil'), findsOneWidget);
+    expect(find.textContaining('ya está en la lista'), findsNothing);
+    expect(t.widget<TextField>(campo('Nombre del hermano')).controller!.text, isEmpty);
+    expect(t.widget<TextField>(campo('Nombre del amigo')).controller!.text, isEmpty);
+    await pulsar(t, find.text('Calle 18B # 19-30'));
+    await escribir(t, campo('Nombre del amigo'), 'Marta Paz');
+    await tocar(t, 'Guardar y registrar otro');
+    await t.pumpAndSettle();
+    expect(repo.asistentes, [
+      {'tipo': 'hermano', 'nombre': 'Ana Ruiz', 'telefono': null},
+      {'tipo': 'amigo', 'nombre': 'Luis Gil', 'telefono': null},
+      {'tipo': 'amigo', 'nombre': 'Marta Paz', 'telefono': null},
+    ]);
+    await pulsar(t, find.text('Nombres de asistentes'));
+    expect(t.widget<TextField>(campo('Nombre del amigo')).controller!.text, isEmpty);
+    await cerrar(t);
+    expect(find.text(pregunta), findsNothing);
   });
 
 }

@@ -97,4 +97,27 @@ void main() {
     expect(c.text, '11');
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('el texto de los avisos se lee (4,5:1) en los dos temas', (t) async {
+    double contraste(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    for (final brillo in Brightness.values) {
+      final tema = temaIpuc(brillo: brillo);
+      for (final bien in [true, false]) {
+        await t.pumpWidget(MaterialApp(theme: tema, themeAnimationDuration: Duration.zero, home: Scaffold(body: Aviso('Texto', bien: bien))));
+        final texto = t.widget<Text>(find.text('Texto')).style!.color!;
+        final tinte = (t.widget<Container>(find.ancestor(of: find.text('Texto'), matching: find.byType(Container)).first).decoration! as BoxDecoration).color!;
+        // El aviso va en tarjetas y también sobre el fondo de la pantalla (detalle).
+        for (final (donde, fondo) in [('tarjeta', tema.colorScheme.surface), ('fondo', tema.scaffoldBackgroundColor)]) {
+          final c = contraste(texto, Color.alphaBlend(tinte, fondo));
+          debugPrint('Aviso ${brillo.name} ${bien ? 'verde' : 'naranja'} $donde: ${c.toStringAsFixed(2)}:1');
+          expect(c, greaterThanOrEqualTo(4.5), reason: '${brillo.name} bien=$bien $donde');
+        }
+      }
+    }
+  });
+
 }

@@ -260,6 +260,8 @@ class Aviso extends StatelessWidget {
     // En el tema oscuro, tonos más claros para que se lea.
     final oscuro = Theme.of(context).brightness == Brightness.dark;
     final color = bien ? Color(oscuro ? 0xFF34D399 : 0xFF059669) : Color(oscuro ? 0xFFFBBF24 : 0xFFD97706);
+    // El texto va más oscuro que el icono en el tema claro, para llegar a 4,5:1 sobre el fondo pálido.
+    final colorTexto = oscuro ? color : Color(bien ? 0xFF065F46 : 0xFF92400E);
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -267,7 +269,7 @@ class Aviso extends StatelessWidget {
       child: Row(children: [
         Icon(bien ? Icons.check_circle : Icons.info, color: color, size: 18),
         const SizedBox(width: 8),
-        Expanded(child: Text(texto, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13))),
+        Expanded(child: Text(texto, style: TextStyle(color: colorTexto, fontWeight: FontWeight.w700, fontSize: 13))),
       ]),
     );
   }

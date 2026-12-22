@@ -31,6 +31,11 @@ class _FormularioCultoState extends State<FormularioCulto> {
   final _ninos = TextEditingController(text: '0');
   final _ofrenda = TextEditingController();
   final _observaciones = TextEditingController();
+  // El nombre que se está escribiendo: vive aquí para no perderse al plegar y para agregarlo al guardar.
+  final _nuevoHermano = TextEditingController();
+  final _nuevoAmigo = TextEditingController();
+  final _focoHermano = FocusNode();
+  final _focoAmigo = FocusNode();
   final _asistentes = <Asistente>[];
   ({List<Sugerencia> hermanos, List<Sugerencia> amigos}) _conocidos = (hermanos: const [], amigos: const []);
   late String? _zona = widget.sesion.perfil.zonaId;
@@ -48,6 +53,8 @@ class _FormularioCultoState extends State<FormularioCulto> {
   /// El dueño que puso una casa reciente (no la persona).
   String? _duenoDeCasa;
   int _vuelta = 0;
+  // Sube al agregar nombres solo: la lista se abre para que se vean.
+  int _aperturaNombres = 0;
   // Sube cuando la persona cambia de casa, punto o zona: lo que responda tarde (GPS o dirección) se descarta.
   final _vigencia = ValueNotifier(0);
 
@@ -56,7 +63,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
   /// Lo que se puede cambiar: si difiere de como se abrió, al salir se pregunta.
   String _foto() => jsonEncode([
         _zona, _fecha, _direccion.text, _dueno.text, _hermanos.text, _amigos.text, _ninos.text, _ofrenda.text, _observaciones.text,
-        _enfermos, _seOro, _ubicacion?.latitude, _ubicacion?.longitude, _precision,
+        _nuevoHermano.text.trim(), _nuevoAmigo.text.trim(), _enfermos, _seOro, _ubicacion?.latitude, _ubicacion?.longitude, _precision,
         for (final a in _asistentes) [a.tipo, a.nombre, a.telefono],
       ]);
 
@@ -106,8 +113,10 @@ class _FormularioCultoState extends State<FormularioCulto> {
   @override
   void dispose() {
     _vigencia.dispose();
-    _focoDireccion.dispose();
-    for (final c in [_direccion, _dueno, _hermanos, _amigos, _ninos, _ofrenda, _observaciones]) {
+    for (final f in [_focoDireccion, _focoHermano, _focoAmigo]) {
+      f.dispose();
+    }
+    for (final c in [_direccion, _dueno, _hermanos, _amigos, _ninos, _ofrenda, _observaciones, _nuevoHermano, _nuevoAmigo]) {
       c.dispose();
     }
     super.dispose();
@@ -156,7 +165,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
   void _limpiar() {
     _vigencia.value++;
     FocusManager.instance.primaryFocus?.unfocus();
-    for (final c in [_direccion, _dueno, _ofrenda, _observaciones]) {
+    for (final c in [_direccion, _dueno, _ofrenda, _observaciones, _nuevoHermano, _nuevoAmigo]) {
       c.clear();
     }
     for (final c in [_hermanos, _amigos, _ninos]) {
@@ -222,6 +231,18 @@ class _FormularioCultoState extends State<FormularioCulto> {
     setState(() {});
   }
 
+  /// Lo escrito sin tocar +: entra a la lista al guardar, con la misma regla de repetidos.
+  void _agregarPendientes() {
+    var habia = false;
+    for (final (tipo, control) in [('hermano', _nuevoHermano), ('amigo', _nuevoAmigo)]) {
+      if (control.text.trim().isEmpty) continue;
+      agregarAsistente(_asistentes, Asistente(tipo, control.text));
+      control.clear();
+      habia = true;
+    }
+    if (habia) setState(() => _aperturaNombres++);
+  }
+
   void _quitarAsistente(Asistente a) => setState(() {
         _asistentes.remove(a);
         // Los errores de teléfono se numeran por posición: se recalculan al seguir.
@@ -237,6 +258,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
   }
 
   Future<void> _guardar({bool otro = false}) async {
+    _agregarPendientes();
     if (!_validar()) return;
     String? o(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     setState(() => _enviando = true);
@@ -326,7 +348,10 @@ class _FormularioCultoState extends State<FormularioCulto> {
         Seccion('La casa', [
           CasasRecientes(casas: _casas, elegida: _direccion.text, alElegir: _elegirCasa),
           Campo('Dirección de la casa', _direccion, foco: _focoDireccion, error: _errores['direccion'], ayuda: 'Ej: Calle 18B # 19-30', alCambiar: () => _quitar('direccion')),
-          if (_avisoCasa != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Aviso(_avisoCasa!, bien: false)),
+          // El hueco está siempre: si apareciera y desapareciera, lo de abajo se crearía de nuevo.
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_avisoCasa != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Aviso(_avisoCasa!, bien: false)),
+          ]),
           BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
           BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
           MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p, null); }, alto: 200),
@@ -340,15 +365,16 @@ class _FormularioCultoState extends State<FormularioCulto> {
           Campo('Ofrenda (pesos)', _ofrenda, numero: true, ayuda: 'Ej: 50000', error: _errores['ofrenda'], alCambiar: () => _quitar('ofrenda')),
         ]),
         Plegable(
+          key: ValueKey('nombres$_aperturaNombres'),
           titulo: 'Nombres de asistentes',
           resumen: _asistentes.isEmpty ? 'Opcional' : '${_asistentes.length}',
           abierto: _asistentes.isNotEmpty,
           conError: _errores.keys.any(claveAsistente.hasMatch),
           hijos: [
-            _NuevoNombre(key: const ValueKey('hermano'), etiqueta: 'Nombre del hermano', conocidos: _conocidos.hermanos, excluir: [for (final a in hermanos) a.nombre],
+            _NuevoNombre(key: const ValueKey('hermano'), etiqueta: 'Nombre del hermano', control: _nuevoHermano, foco: _focoHermano, conocidos: _conocidos.hermanos, excluir: [for (final a in hermanos) a.nombre],
                 alAgregar: (nombre, _) => _agregar('hermano', nombre, '')),
             for (final a in hermanos) _filaAsistente(a),
-            _NuevoNombre(key: const ValueKey('amigo'), etiqueta: 'Nombre del amigo', conocidos: _conocidos.amigos, excluir: [for (final a in amigos) a.nombre],
+            _NuevoNombre(key: const ValueKey('amigo'), etiqueta: 'Nombre del amigo', control: _nuevoAmigo, foco: _focoAmigo, conocidos: _conocidos.amigos, excluir: [for (final a in amigos) a.nombre],
                 alAgregar: (nombre, telefono) => _agregar('amigo', nombre, telefono)),
             for (final a in amigos) _filaAsistente(a),
           ],
@@ -375,46 +401,41 @@ class _FormularioCultoState extends State<FormularioCulto> {
 }
 
 /// Campo para escribir un nombre, con sugerencias de los ya usados en la zona y botón + para agregarlo.
-class _NuevoNombre extends StatefulWidget {
-  const _NuevoNombre({super.key, required this.etiqueta, required this.conocidos, required this.excluir, required this.alAgregar});
+class _NuevoNombre extends StatelessWidget {
+  const _NuevoNombre({super.key, required this.etiqueta, required this.control, required this.foco, required this.conocidos, required this.excluir, required this.alAgregar});
   final String etiqueta;
+  final TextEditingController control;
+  final FocusNode foco;
   final List<Sugerencia> conocidos;
   final List<String> excluir;
   final void Function(String nombre, String telefono) alAgregar;
-  @override
-  State<_NuevoNombre> createState() => _NuevoNombreState();
-}
-
-class _NuevoNombreState extends State<_NuevoNombre> {
-  TextEditingController? _campo;
 
   void _agregar(String nombre, [String? telefono]) {
     if (nombre.trim().isEmpty) return;
-    widget.alAgregar(nombre.trim(), telefono ?? '');
+    alAgregar(nombre.trim(), telefono ?? '');
     // Autocomplete escribe la opción elegida en el campo después de avisar: se limpia en el cuadro siguiente.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _campo?.clear());
+    WidgetsBinding.instance.addPostFrameCallback((_) => control.clear());
   }
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Autocomplete<Sugerencia>(
+          textEditingController: control,
+          focusNode: foco,
           displayStringForOption: (s) => s.nombre,
-          optionsBuilder: (v) => sugerir(widget.conocidos, v.text, excluir: widget.excluir),
+          optionsBuilder: (v) => sugerir(conocidos, v.text, excluir: excluir),
           onSelected: (s) => _agregar(s.nombre, s.telefono),
-          fieldViewBuilder: (context, campo, foco, _) {
-            _campo = campo;
-            return TextField(
-              controller: campo,
-              focusNode: foco,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: widget.etiqueta,
-                suffixIcon: IconButton(tooltip: 'Agregar', icon: const Icon(Icons.add_circle), onPressed: () => _agregar(campo.text)),
-              ),
-              onSubmitted: _agregar,
-            );
-          },
+          fieldViewBuilder: (context, campo, foco, _) => TextField(
+            controller: campo,
+            focusNode: foco,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: etiqueta,
+              suffixIcon: IconButton(tooltip: 'Agregar', icon: const Icon(Icons.add_circle), onPressed: () => _agregar(campo.text)),
+            ),
+            onSubmitted: _agregar,
+          ),
         ),
       );
 }
