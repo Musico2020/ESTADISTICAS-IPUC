@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eligeZona, puedeCorregir, zonasPermitidas } from "./roles";
+import { eligeZona, zonasPermitidas } from "./roles";
 import type { Rol } from "./tipos";
 
 const zonas = [
@@ -26,22 +26,5 @@ describe("eligeZona", () => {
   it("solo quien tiene varias zonas elige", () => {
     expect(eligeZona(p("coordinador_sector", { sector_id: "s1" }))).toBe(true);
     expect(eligeZona(p("lider_zona", { zona_id: "z1" }))).toBe(false);
-  });
-});
-
-describe("puedeCorregir", () => {
-  it("el coordinador de sector corrige en su sector y no en otro", () => {
-    const c = p("coordinador_sector", { sector_id: "s1" });
-    expect(puedeCorregir(c, zonas[1], "otro")).toBe(true);
-    expect(puedeCorregir(c, zonas[2], "otro")).toBe(false);
-  });
-  it("el coordinador de zona corrige lo de otros en su zona", () => {
-    expect(puedeCorregir(p("coordinador_zona", { zona_id: "z1" }), zonas[0], "otro")).toBe(true);
-  });
-  it("el líder solo corrige lo suyo", () => {
-    const l = p("lider_zona", { zona_id: "z1" });
-    expect(puedeCorregir(l, zonas[0], "yo")).toBe(true);
-    expect(puedeCorregir(l, zonas[0], "otro")).toBe(false);
-    expect(puedeCorregir(l, zonas[1], "yo")).toBe(false);
   });
 });

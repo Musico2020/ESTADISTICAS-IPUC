@@ -8,14 +8,13 @@ import { usePerfil } from "@/components/ContextoPerfil";
 import FormularioCulto from "@/components/FormularioCulto";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import { DIAS, formatoPesos, type DatosCulto } from "@/lib/culto/validar";
-import { puedeCorregir } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import type { Zona } from "@/lib/tipos";
 
 type Culto = {
   id: string; zona_id: string; creado_por: string; fecha: string; dia_semana: number; direccion: string; lat: number; lon: number;
   precision_m: number | null; hermanos: number; amigos: number; ninos: number; ofrenda: number;
-  hubo_enfermos: boolean; se_oro_enfermos: boolean; observaciones: string | null;
+  hubo_enfermos: boolean; se_oro_enfermos: boolean; observaciones: string | null; editable: boolean;
 };
 
 const aDatos = (c: Culto): DatosCulto => ({
@@ -36,7 +35,7 @@ export default function DetalleCulto() {
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
-    const [r, z] = await Promise.all([db.from("cultos").select("*").eq("id", id).maybeSingle(), db.from("zonas").select("*").order("numero")]);
+    const [r, z] = await Promise.all([db.from("cultos").select("*,editable").eq("id", id).maybeSingle(), db.from("zonas").select("*").order("numero")]);
     setC(r.data as Culto | null);
     setZonas((z.data ?? []) as Zona[]);
     setCargado(true);
@@ -88,7 +87,7 @@ export default function DetalleCulto() {
       </div>
       {error && <p className="aviso" role="alert">{error}</p>}
       <div className="fila">
-        {puedeCorregir(perfil, zona, c.creado_por) && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
+        {c.editable && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
         {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
         <Link href={`/amigos/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="amigos">Registrar amigo de este culto</Link>
         <Link href={`/bis/nuevo?culto=${c.id}`} className="boton secundario" data-seccion="vis">Registrar hogar de este culto</Link>

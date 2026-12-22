@@ -11,7 +11,6 @@ import { Avatar, Etiquetas } from "@/components/ui/Datos";
 import { useGps } from "@/lib/gps";
 import type { DatosHogar, Integrante } from "@/lib/hogar/validar";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
-import { puedeCorregir } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
@@ -25,7 +24,7 @@ type Hogar = {
   id: string; zona_id: string; creado_por: string; creado_en: string; familia: string; direccion: string; lat: number | null; lon: number | null;
   precision_m: number | null; telefono: string | null; calamidad: string | null; pide_oracion: boolean; peticion: string | null; atendio: string | null;
   autorizacion_menores: boolean; estado_seguimiento: EstadoSeguimiento; notas: string | null; culto_id: string | null; personas: Miembro[];
-  casa: Polygon | null;
+  casa: Polygon | null; editable: boolean;
 };
 type Visita = { id: string; fecha: string; notas: string | null; lat: number | null; lon: number | null };
 
@@ -56,7 +55,7 @@ export default function DetalleHogar() {
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
     const [r, v, z] = await Promise.all([
-      db.from("hogares").select("*,personas(id,nombre,edad,parentesco,telefono,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,creado_en,colegio,grado,salud,talla,escuela_dominical)")
+      db.from("hogares").select("*,editable,personas(id,nombre,edad,parentesco,telefono,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,creado_en,colegio,grado,salud,talla,escuela_dominical)")
         .eq("id", id).order("creado_en", { referencedTable: "personas" }).maybeSingle(),
       db.from("visitas").select("id,fecha,notas,lat,lon").eq("hogar_id", id).order("fecha", { ascending: false }),
       db.from("zonas").select("*").order("numero"),
@@ -124,7 +123,7 @@ export default function DetalleHogar() {
         </div>
         <div className="fila">
           <Link href="/bis" className="boton fantasma"><ArrowLeft size={16} /><span>Volver</span></Link>
-          {puedeCorregir(perfil, zona, h.creado_por) && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
+          {h.editable && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
           {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
         </div>
       </div>

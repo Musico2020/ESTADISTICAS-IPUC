@@ -3,11 +3,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { Baby, ArrowLeft, Save, CalendarPlus, Home, AlertCircle } from "lucide-react";
-import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, SiNo } from "@/components/ui/Controles";
 import { Etiquetas } from "@/components/ui/Datos";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
-import { puedeCorregir } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
@@ -16,6 +14,7 @@ type Nino = {
   id: string; zona_id: string; creado_por: string; nombre: string; edad: number; parentesco: string | null; telefono: string | null;
   colegio: string | null; grado: string | null; salud: string | null; talla: string | null; escuela_dominical: boolean;
   enfermo: boolean; pide_oracion: boolean; peticion: string | null; entrego_vida: boolean; estado_seguimiento: EstadoSeguimiento; notas: string | null;
+  editable: boolean;
   hogares: { id: string; familia: string; direccion: string; calamidad: string | null; creado_por: string } | null;
 };
 type Visita = { id: string; fecha: string; notas: string | null };
@@ -24,7 +23,6 @@ type Ficha = { colegio: string; grado: string; salud: string; talla: string; esc
 // Ficha de un niño de BIS: sus datos escolares y de salud, su hogar y las visitas que se le hacen.
 export default function FichaNino() {
   const { id } = useParams<{ id: string }>();
-  const perfil = usePerfil();
   const [n, setN] = useState<Nino | null>(null);
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [visitas, setVisitas] = useState<Visita[]>([]);
@@ -36,7 +34,7 @@ export default function FichaNino() {
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
     const [r, v, z] = await Promise.all([
-      db.from("personas").select("*,hogares(id,familia,direccion,calamidad,creado_por)").eq("id", id).eq("tipo", "integrante").maybeSingle(),
+      db.from("personas").select("*,editable,hogares(id,familia,direccion,calamidad,creado_por)").eq("id", id).eq("tipo", "integrante").maybeSingle(),
       db.from("visitas").select("id,fecha,notas").eq("persona_id", id).order("fecha", { ascending: false }),
       db.from("zonas").select("*").order("numero"),
     ]);
@@ -58,18 +56,20 @@ export default function FichaNino() {
   if (!cargado) return <p className="tenue">Cargando...</p>;
   if (!n || !ficha) return <p className="aviso">Esta ficha no existe o no tiene permiso para verla.</p>;
   const zona = zonas.find((z) => z.id === n.zona_id);
-  // Corrige la ficha quien puede corregir el hogar (quien lo registró o su coordinación).
-  const editable = puedeCorregir(perfil, zona, n.hogares?.creado_por ?? n.creado_por);
+  // Corrige la ficha quien puede corregir el hogar; lo calcula la base de datos.
+  const editable = n.editable;
   const texto = (t: string) => t.trim() || null;
 
   async function guardarFicha(e: FormEvent) {
     e.preventDefault();
-    const { error } = await crearClienteNavegador().from("personas").update({
+    const { data, error } = await crearClienteNavegador().from("personas").update({
       colegio: texto(ficha!.colegio), grado: texto(ficha!.grado), salud: texto(ficha!.salud), talla: texto(ficha!.talla),
       escuela_dominical: ficha!.escuela_dominical, estado_seguimiento: ficha!.estado_seguimiento, notas: texto(ficha!.notas),
-    }).eq("id", id);
-    setMensaje(error ? "No se pudo guardar la ficha. Intente de nuevo." : "Ficha guardada.");
-    if (!error) void cargar();
+    }).eq("id", id).select("id");
+    // RLS no da error si no deja cambiar la fila: devuelve cero filas.
+    const guardada = !error && (data?.length ?? 0) > 0;
+    setMensaje(error ? "No se pudo guardar la ficha. Intente de nuevo." : guardada ? "Ficha guardada." : "No tiene permiso para corregir esta ficha.");
+    if (guardada) void cargar();
   }
 
   async function registrarVisita(e: FormEvent) {

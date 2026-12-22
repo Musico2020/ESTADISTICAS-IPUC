@@ -9,14 +9,13 @@ import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import FormularioPersona from "@/components/personas/FormularioPersona";
 import { useGps } from "@/lib/gps";
 import { ETIQUETA_ESTADO, type DatosPersona, type EstadoSeguimiento } from "@/lib/persona/validar";
-import { puedeCorregir } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
 
 type Persona = Omit<DatosPersona, "edad" | "telefono" | "direccion" | "familia" | "calamidad" | "peticion" | "notas"> & {
   id: string; creado_por: string; creado_en: string; edad: number | null; telefono: string | null; direccion: string | null;
-  familia: string | null; calamidad: string | null; peticion: string | null; notas: string | null;
+  familia: string | null; calamidad: string | null; peticion: string | null; notas: string | null; editable: boolean;
 };
 type Visita = { id: string; fecha: string; notas: string | null; lat: number | null; lon: number | null };
 
@@ -42,7 +41,7 @@ export default function DetallePersona() {
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
     const [r, v, z] = await Promise.all([
-      db.from("personas").select("*").eq("id", id).eq("tipo", "amigo").maybeSingle(),
+      db.from("personas").select("*,editable").eq("id", id).eq("tipo", "amigo").maybeSingle(),
       db.from("visitas").select("id,fecha,notas,lat,lon").eq("persona_id", id).order("fecha", { ascending: false }),
       db.from("zonas").select("*").order("numero"),
     ]);
@@ -133,7 +132,7 @@ export default function DetallePersona() {
 
       {mensaje && <p className="aviso" role="status">{mensaje}</p>}
       <div className="fila">
-        {puedeCorregir(perfil, zona, p.creado_por) && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir ficha</span></button>}
+        {p.editable && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir ficha</span></button>}
         {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
         <Link href={ruta} className="boton secundario">Volver</Link>
       </div>
