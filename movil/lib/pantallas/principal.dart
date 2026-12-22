@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../ui/tema.dart';
 import 'inicio.dart';
 import 'mapa_zona.dart';
 import 'ninos.dart';
+import 'registrar.dart';
 import 'registros.dart';
 import 'sesion.dart';
 
-/// Pantalla principal con barra inferior: Inicio, Mapa, Registros y BIS niños.
+/// Pantalla principal: Inicio, Mapa, Registros y BIS niños, con el botón Registrar en el centro.
 class PantallaPrincipal extends StatefulWidget {
   const PantallaPrincipal({super.key, required this.sesion});
   final Sesion sesion;
@@ -16,26 +18,54 @@ class PantallaPrincipal extends StatefulWidget {
 
 class _PantallaPrincipalState extends State<PantallaPrincipal> {
   int _actual = 0;
+  // Al volver de registrar, el inicio se crea de nuevo para actualizar sus números. Registros se actualiza solo.
+  int _vuelta = 0;
   // Mapa, Registros y niños se crean al visitarlos la primera vez, para no cargar todo al entrar.
   final _visitadas = <int>{0};
+
+  Future<void> _registrar() async {
+    await abrirRegistrar(context, widget.sesion);
+    if (mounted) setState(() => _vuelta++);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         body: IndexedStack(index: _actual, children: [
-          PantallaInicio(sesion: widget.sesion),
+          PantallaInicio(key: ValueKey(_vuelta), sesion: widget.sesion),
           _visitadas.contains(1) ? PantallaMapa(sesion: widget.sesion) : const SizedBox(),
           _visitadas.contains(2) ? PantallaRegistros(sesion: widget.sesion) : const SizedBox(),
           _visitadas.contains(3) ? PantallaNinos(sesion: widget.sesion) : const SizedBox(),
         ]),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _actual,
-          onDestinationSelected: (i) => setState(() { _actual = i; _visitadas.add(i); }),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
-            NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Mapa'),
-            NavigationDestination(icon: Icon(Icons.table_rows_outlined), selectedIcon: Icon(Icons.table_rows), label: 'Registros'),
-            NavigationDestination(icon: Icon(Icons.child_care_outlined), selectedIcon: Icon(Icons.child_care), label: 'BIS niños'),
-          ],
+        bottomNavigationBar: BarraPrincipal(
+          actual: _actual,
+          alElegir: (i) => setState(() { _actual = i; _visitadas.add(i); }),
+          alRegistrar: _registrar,
         ),
+      );
+}
+
+/// Barra inferior. Registrar va en el tercer lugar y no es una pestaña: abre las opciones.
+class BarraPrincipal extends StatelessWidget {
+  const BarraPrincipal({super.key, required this.actual, required this.alElegir, required this.alRegistrar});
+  final int actual;
+  final ValueChanged<int> alElegir;
+  final VoidCallback alRegistrar;
+
+  static const _registrar = 2;
+
+  @override
+  Widget build(BuildContext context) => NavigationBar(
+        selectedIndex: actual < _registrar ? actual : actual + 1,
+        onDestinationSelected: (i) => i == _registrar ? alRegistrar() : alElegir(i < _registrar ? i : i - 1),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Mapa'),
+          NavigationDestination(
+            icon: CircleAvatar(radius: 20, backgroundColor: Colores.oro, child: Icon(Icons.add, color: Colores.oroTexto, size: 26)),
+            label: 'Registrar',
+          ),
+          NavigationDestination(icon: Icon(Icons.table_rows_outlined), selectedIcon: Icon(Icons.table_rows), label: 'Registros'),
+          NavigationDestination(icon: Icon(Icons.child_care_outlined), selectedIcon: Icon(Icons.child_care), label: 'BIS niños'),
+        ],
       );
 }

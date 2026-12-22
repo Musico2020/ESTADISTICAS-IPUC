@@ -59,63 +59,60 @@ class _PantallaNinosState extends State<PantallaNinos> {
   }
 
   @override
-  Widget build(BuildContext context) => ConSeccion(
-        Colores.vis,
-        Scaffold(
-          appBar: AppBar(title: const Text('BIS niños')),
-          body: RefreshIndicator(
-            onRefresh: _recargar,
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _ninos,
-              builder: (context, r) {
-                if (r.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-                if (r.hasError) return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No se pudieron cargar los niños. Revise el internet.'))]);
-                final todos = r.data!;
-                final lista = todos.where((n) => (n['nombre'] as String).toLowerCase().contains(_busqueda.toLowerCase())).toList();
-                return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
-                  TextField(
-                    decoration: const InputDecoration(labelText: 'Buscar por nombre', prefixIcon: Icon(Icons.search)),
-                    onChanged: (v) => setState(() => _busqueda = v),
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: const Text('BIS niños')),
+      body: RefreshIndicator(
+        onRefresh: _recargar,
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _ninos,
+          builder: (context, r) {
+            if (r.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (r.hasError) return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No se pudieron cargar los niños. Revise el internet.'))]);
+            final todos = r.data!;
+            final lista = todos.where((n) => (n['nombre'] as String).toLowerCase().contains(_busqueda.toLowerCase())).toList();
+            return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
+              TextField(
+                decoration: const InputDecoration(labelText: 'Buscar por nombre', prefixIcon: Icon(Icons.search)),
+                onChanged: (v) => setState(() => _busqueda = v),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                _Cifra('${todos.length}', 'Niños', Colores.vis),
+                const SizedBox(width: 10),
+                _Cifra('${todos.where((n) => n['colegio'] != null).length}', 'Estudian', Colores.evangelismo),
+                const SizedBox(width: 10),
+                _Cifra('${todos.where((n) => n['escuela_dominical'] == true).length}', 'Esc. dominical', Colores.cultos),
+              ]),
+              const SizedBox(height: 12),
+              if (lista.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('Todavía no hay niños. Aparecen al registrarlos como integrantes de un hogar BIS.', textAlign: TextAlign.center),
+                ),
+              for (final n in lista)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    onTap: () => _verFicha(n),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    leading: CircleAvatar(backgroundColor: Colores.vis.withValues(alpha: 0.15), child: Text(_iniciales(n['nombre'] as String), style: const TextStyle(color: Colores.vis, fontWeight: FontWeight.w800))),
+                    title: Text(n['nombre'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text([
+                      '${n['edad']} años',
+                      if (n['hogares'] != null) (n['hogares'] as Map)['familia'] as String,
+                      if (n['colegio'] != null) '${n['colegio']}${n['grado'] != null ? ' · ${n['grado']}' : ''}',
+                    ].join(' · ')),
+                    trailing: Wrap(spacing: 4, children: [
+                      if (n['enfermo'] == true || n['salud'] != null) const Icon(Icons.healing, color: Colores.casos, size: 20),
+                      if (n['escuela_dominical'] == true) const Icon(Icons.church, color: Colores.cultos, size: 20),
+                      const Icon(Icons.chevron_right),
+                    ]),
                   ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    _Cifra('${todos.length}', 'Niños', Colores.vis),
-                    const SizedBox(width: 10),
-                    _Cifra('${todos.where((n) => n['colegio'] != null).length}', 'Estudian', Colores.evangelismo),
-                    const SizedBox(width: 10),
-                    _Cifra('${todos.where((n) => n['escuela_dominical'] == true).length}', 'Esc. dominical', Colores.cultos),
-                  ]),
-                  const SizedBox(height: 12),
-                  if (lista.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('Todavía no hay niños. Aparecen al registrarlos como integrantes de un hogar BIS.', textAlign: TextAlign.center),
-                    ),
-                  for (final n in lista)
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        onTap: () => _verFicha(n),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        leading: CircleAvatar(backgroundColor: Colores.vis.withValues(alpha: 0.15), child: Text(_iniciales(n['nombre'] as String), style: const TextStyle(color: Colores.vis, fontWeight: FontWeight.w800))),
-                        title: Text(n['nombre'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text([
-                          '${n['edad']} años',
-                          if (n['hogares'] != null) (n['hogares'] as Map)['familia'] as String,
-                          if (n['colegio'] != null) '${n['colegio']}${n['grado'] != null ? ' · ${n['grado']}' : ''}',
-                        ].join(' · ')),
-                        trailing: Wrap(spacing: 4, children: [
-                          if (n['enfermo'] == true || n['salud'] != null) const Icon(Icons.healing, color: Colores.casos, size: 20),
-                          if (n['escuela_dominical'] == true) const Icon(Icons.church, color: Colores.cultos, size: 20),
-                          const Icon(Icons.chevron_right),
-                        ]),
-                      ),
-                    ),
-                ]);
-              },
-            ),
-          ),
+                ),
+            ]);
+          },
         ),
+      ),
       );
 }
 

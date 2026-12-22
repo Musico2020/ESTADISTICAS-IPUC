@@ -105,7 +105,7 @@ class _PantallaMapaState extends State<PantallaMapa> {
           icon: Icon(_satelite ? Icons.map : Icons.satellite_alt),
           onPressed: () => setState(() => _satelite = !_satelite),
         ),
-        const Padding(padding: EdgeInsets.only(right: 12), child: Chip(avatar: Icon(Icons.sensors, size: 16), label: Text('En vivo'))),
+        Padding(padding: const EdgeInsets.only(right: 12), child: Chip(backgroundColor: Theme.of(context).colorScheme.surface, avatar: const Icon(Icons.sensors, size: 16), label: const Text('En vivo'))),
       ]),
       body: Column(children: [
         if (_error != null) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _cargar, child: const Text('Reintentar'))]),

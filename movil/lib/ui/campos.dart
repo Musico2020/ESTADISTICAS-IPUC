@@ -331,7 +331,7 @@ class BotonUbicacion extends StatelessWidget {
   final bool opcional;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FilledButton.icon(
+        OutlinedButton.icon(
           onPressed: buscando ? null : alTocar,
           icon: const Icon(Icons.my_location),
           label: Text(buscando ? 'Buscando ubicación...' : opcional ? 'Usar mi ubicación (opcional)' : 'Usar mi ubicación'),
@@ -364,7 +364,7 @@ Future<(LatLng?, int?, String?)> ubicacionActual() async {
 }
 
 void avisar(BuildContext context, String texto, {bool error = false}) => ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto), backgroundColor: error ? Colors.red.shade700 : const Color(0xFF0B1B3F)),
+      SnackBar(content: Text(texto), backgroundColor: error ? Colors.red.shade700 : null),
     );
 
 /// Busca en el mapa la dirección escrita. Sola, 1,5 s después de dejar de escribir o al salir del campo,

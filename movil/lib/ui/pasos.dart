@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'campos.dart';
+import 'tema.dart';
 
 /// Un paso de un formulario: su título, su contenido y los campos cuyos errores le pertenecen.
 class Paso {
@@ -73,7 +74,7 @@ class _FormularioPorPasosState extends State<FormularioPorPasos> {
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.titulo),
             Text('Paso ${_actual + 1} de ${widget.pasos.length} · ${paso.titulo}',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF64708A))),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colores.nocheTexto)),
           ]),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(14),

@@ -30,8 +30,8 @@ class AppEvangelismo extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Evangelismo IPUC',
         debugShowCheckedModeBanner: false,
-        theme: temaIpuc(Colores.evangelismo),
-        darkTheme: temaIpuc(Colores.evangelismo, brillo: Brightness.dark),
+        theme: temaIpuc(),
+        darkTheme: temaIpuc(brillo: Brightness.dark),
         locale: const Locale('es', 'CO'),
         supportedLocales: const [Locale('es', 'CO'), Locale('es')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

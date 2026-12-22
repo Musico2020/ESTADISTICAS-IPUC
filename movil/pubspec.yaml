@@ -64,6 +64,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo-ipuc.png
+    - assets/letras/LICENCIA-Bricolage.txt
+    - assets/letras/LICENCIA-Hanken.txt
+  fonts:
+    - family: HankenGrotesk
+      fonts:
+        - asset: assets/letras/HankenGrotesk.ttf
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/letras/BricolageGrotesque.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

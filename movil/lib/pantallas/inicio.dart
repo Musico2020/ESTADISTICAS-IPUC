@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../datos/modelos.dart';
 import '../ui/tema.dart';
-import 'formulario_culto.dart';
-import 'formulario_hogar.dart';
-import 'formulario_persona.dart';
-import 'formulario_reporte.dart';
 import 'mapa_zona.dart';
+import 'registrar.dart';
 import 'sesion.dart';
 
 const _meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -65,37 +62,32 @@ class _PantallaInicioState extends State<PantallaInicio> {
           Stack(clipBehavior: Clip.none, children: [
             Container(
               padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 12, 70),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colores.navy, Color(0xFF1D3F8F), Colores.evangelismo]),
-              ),
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned(right: -60, top: -70, child: Container(width: 200, height: 200, decoration: BoxDecoration(shape: BoxShape.circle, color: Colores.oro.withValues(alpha: 0.22)))),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11)),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo-ipuc.png', width: 34, height: 34, fit: BoxFit.cover)),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(child: Text('IPUC Dangond', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
-                    IconButton(
-                      tooltip: 'Cerrar sesión',
-                      style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14)),
-                      icon: const Icon(Icons.logout, color: Colors.white),
-                      onPressed: s.repo.salir,
-                    ),
-                  ]),
-                  const SizedBox(height: 18),
-                  Text('¡Hola, $nombre!', style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800)),
-                  Text(fecha[0].toUpperCase() + fecha.substring(1), style: const TextStyle(color: Colors.white70)),
-                  const SizedBox(height: 10),
+              decoration: const BoxDecoration(color: Colores.navy),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                    decoration: BoxDecoration(color: Colores.oro, borderRadius: BorderRadius.circular(99)),
-                    child: Text('★ ${etiquetaRol[p.rol]} · $alcance', style: const TextStyle(color: Color(0xFF3B2C00), fontWeight: FontWeight.w800, fontSize: 12.5)),
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11)),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo-ipuc.png', width: 34, height: 34, fit: BoxFit.cover)),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text('IPUC Dangond', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+                  IconButton(
+                    tooltip: 'Cerrar sesión',
+                    style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14)),
+                    icon: const Icon(Icons.logout, color: Colors.white),
+                    onPressed: s.repo.salir,
                   ),
                 ]),
+                const SizedBox(height: 18),
+                Text('¡Hola, $nombre!', style: const TextStyle(color: Colors.white, fontFamily: letraTitulo, fontSize: 25, fontWeight: FontWeight.w600)),
+                Text(fecha[0].toUpperCase() + fecha.substring(1), style: const TextStyle(color: Colors.white70)),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(color: Colores.navy2, borderRadius: BorderRadius.circular(99)),
+                  child: Text('${etiquetaRol[p.rol]}, $alcance', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                ),
               ]),
             ),
             Positioned(
@@ -125,18 +117,18 @@ class _PantallaInicioState extends State<PantallaInicio> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(children: [
-              Row(children: [
-                _Mosaico(Icons.home, 'Culto en casa', 'Miércoles y viernes', Colores.cultos, () => _ir(FormularioCulto(sesion: s))),
-                const SizedBox(width: 12),
-                _Mosaico(Icons.family_restroom, 'Hogar BIS', 'La familia completa', Colores.vis, () => _ir(FormularioHogar(sesion: s))),
-              ]),
-              const SizedBox(height: 12),
-              Row(children: [
-                _Mosaico(Icons.volunteer_activism, 'Amigo', 'Oración y entrega', Colores.amigos, () => _ir(FormularioPersona(sesion: s))),
-                const SizedBox(width: 12),
-                _Mosaico(Icons.campaign, 'Evangelismo', 'Jornada por manzanas', Colores.evangelismo, () => _ir(FormularioReporte(sesion: s))),
-              ]),
-              const SizedBox(height: 12),
+              for (var i = 0; i < opcionesRegistro.length; i += 2) ...[
+                // Las dos tarjetas de una fila quedan de la misma altura, también con letra grande.
+                IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (n, o) in opcionesRegistro.sublist(i, i + 2).indexed) ...[
+                      if (n > 0) const SizedBox(width: 12),
+                      _Mosaico(o.icono, o.titulo, o.detalle, () => _ir(o.pantalla(s))),
+                    ],
+                  ]),
+                ),
+                const SizedBox(height: 12),
+              ],
               _Ancho(onTap: () => _ir(PantallaMapa(sesion: s))),
               const SizedBox(height: 24),
             ]),
@@ -147,6 +139,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 }
 
+/// Gris del texto secundario sobre una tarjeta, en modo claro u oscuro.
+Color _gris(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? Colores.nocheTexto : Colores.tenue;
+
 class _Dato extends StatelessWidget {
   const _Dato(this.valor, this.texto, this.color);
   final String valor;
@@ -156,49 +151,32 @@ class _Dato extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
         child: Column(children: [
           Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
-          Text(texto, style: const TextStyle(fontSize: 12, color: Colores.tenue, fontWeight: FontWeight.w600)),
+          Text(texto, style: TextStyle(fontSize: 12, color: _gris(context), fontWeight: FontWeight.w600)),
         ]),
       );
 }
 
 class _Mosaico extends StatelessWidget {
-  const _Mosaico(this.icono, this.titulo, this.detalle, this.color, this.alTocar);
+  const _Mosaico(this.icono, this.titulo, this.detalle, this.alTocar);
   final IconData icono;
   final String titulo;
   final String detalle;
-  final Color color;
   final VoidCallback alTocar;
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Semantics(
-          button: true,
-          label: titulo,
-          child: Material(
-            borderRadius: BorderRadius.circular(20),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: alTocar,
-              child: Ink(
-                height: 124,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.black, 0.18)!, Color.lerp(color, Colors.white, 0.22)!]),
-                ),
-                child: Stack(children: [
-                  Positioned(right: -22, bottom: -22, child: Container(width: 84, height: 84, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.16)))),
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Container(
-                        width: 40, height: 40,
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(12)),
-                        child: Icon(icono, color: Colors.white),
-                      ),
-                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(titulo, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15.5)),
-                        Text(detalle, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                      ]),
-                    ]),
-                  ),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: alTocar,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 112),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icono, color: Theme.of(context).colorScheme.primary, size: 28),
+                  const SizedBox(height: 14),
+                  Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  Text(detalle, style: TextStyle(color: _gris(context), fontSize: 12.5)),
                 ]),
               ),
             ),
@@ -222,12 +200,12 @@ class _Ancho extends StatelessWidget {
             child: Ink(
               height: 86,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: const BoxDecoration(gradient: LinearGradient(colors: [Colores.navy, Colores.navy2])),
+              decoration: const BoxDecoration(color: Colores.navy),
               child: Row(children: [
                 Container(
                   width: 44, height: 44,
-                  decoration: BoxDecoration(color: Colores.oro.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(13)),
-                  child: const Icon(Icons.map, color: Colores.oro),
+                  decoration: BoxDecoration(color: Colores.navy2, borderRadius: BorderRadius.circular(13)),
+                  child: const Icon(Icons.map, color: Colors.white),
                 ),
                 const SizedBox(width: 14),
                 const Expanded(

@@ -14,7 +14,7 @@ import 'formulario_persona.dart';
 import 'formulario_reporte.dart';
 import 'sesion.dart';
 
-/// Detalle de un registro, en página completa con el color de su sección.
+/// Detalle de un registro, en página completa.
 class PantallaDetalle extends StatefulWidget {
   const PantallaDetalle({super.key, required this.sesion, required this.seccion, required this.id});
   final Sesion sesion;
@@ -54,21 +54,18 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
   @override
   Widget build(BuildContext context) {
     final c = configDe(widget.seccion);
-    return ConSeccion(
-      colorSeccion(widget.seccion),
-      Scaffold(
-        appBar: AppBar(title: Text(c.singular)),
-        body: !_cargado
-            ? const Center(child: CircularProgressIndicator())
-            : _error
-                ? FalloCarga(alReintentar: _cargar)
-                : _r == null
-                    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Este registro no existe o no tiene permiso para verlo.')))
-                    : RefreshIndicator(
-                        onRefresh: _cargar,
-                        child: ListView(padding: const EdgeInsets.all(16), children: [..._encabezado(_r!), ..._contenido(_r!)]),
-                      ),
-      ),
+    return Scaffold(
+      appBar: AppBar(title: Text(c.singular)),
+      body: !_cargado
+          ? const Center(child: CircularProgressIndicator())
+          : _error
+              ? FalloCarga(alReintentar: _cargar)
+              : _r == null
+                  ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Este registro no existe o no tiene permiso para verlo.')))
+                  : RefreshIndicator(
+                      onRefresh: _cargar,
+                      child: ListView(padding: const EdgeInsets.all(16), children: [..._encabezado(_r!), ..._contenido(_r!)]),
+                    ),
     );
   }
 
