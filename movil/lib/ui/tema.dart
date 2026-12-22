@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../datos/registros.dart';
+
 /// Paleta del sistema, la misma de la web: azul marino con el dorado del logo y un color por sección.
 abstract final class Colores {
   static const navy = Color(0xFF0B1B3F);
@@ -17,6 +19,13 @@ abstract final class Colores {
   static const texto = Color(0xFF0F1A33);
   static const peligro = Color(0xFFDC2626);
 }
+
+Color colorSeccion(SeccionRegistro s) => switch (s) {
+      SeccionRegistro.cultos => Colores.cultos,
+      SeccionRegistro.bis => Colores.vis,
+      SeccionRegistro.amigos => Colores.amigos,
+      SeccionRegistro.evangelismo => Colores.evangelismo,
+    };
 
 /// Tema de la app con el acento de una sección. Cada formulario se envuelve en el de su color.
 ThemeData temaIpuc(Color acento, {Brightness brillo = Brightness.light}) {
