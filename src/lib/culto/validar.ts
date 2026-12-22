@@ -1,3 +1,4 @@
+import { hoyColombia } from "@/lib/fecha";
 export type DatosCulto = {
   zona_id: string; fecha: string; direccion: string; dueno_casa: string; lat: number | null; lon: number | null; precision_m: number | null;
   hermanos_sin_nombre: string; amigos_sin_nombre: string; ninos: string; ofrenda: string;
@@ -6,7 +7,7 @@ export type DatosCulto = {
 export type ErroresCulto = Partial<Record<keyof DatosCulto | "ubicacion", string>>;
 
 export const cultoVacio = (zona_id = ""): DatosCulto => ({
-  zona_id, fecha: new Date().toISOString().slice(0, 10), direccion: "", dueno_casa: "", lat: null, lon: null, precision_m: null,
+  zona_id, fecha: hoyColombia(), direccion: "", dueno_casa: "", lat: null, lon: null, precision_m: null,
   hermanos_sin_nombre: "0", amigos_sin_nombre: "0", ninos: "0", ofrenda: "", hubo_enfermos: false, se_oro_enfermos: false, observaciones: "",
 });
 
@@ -24,7 +25,7 @@ export function validarCulto(d: DatosCulto): ErroresCulto {
   const e: ErroresCulto = {};
   if (!d.zona_id) e.zona_id = "Elija la zona";
   if (!d.fecha) e.fecha = "Elija la fecha del culto";
-  else if (d.fecha > new Date().toISOString().slice(0, 10)) e.fecha = "La fecha no puede ser futura";
+  else if (d.fecha > hoyColombia()) e.fecha = "La fecha no puede ser futura";
   if (!d.direccion.trim()) e.direccion = "Escriba la dirección de la casa";
   if (d.lat === null || d.lon === null) e.ubicacion = "Toque «Usar mi ubicación» o marque la casa en el mapa";
   for (const c of ["hermanos_sin_nombre", "amigos_sin_nombre", "ninos"] as const) if (!entero(d[c])) e[c] = "Escriba un número entero";

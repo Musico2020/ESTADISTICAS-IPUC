@@ -14,6 +14,7 @@ import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
+import { hoyColombia } from "@/lib/fecha";
 
 type Miembro = {
   id: string; nombre: string; edad: number | null; parentesco: string | null; telefono: string | null; enfermo: boolean;
@@ -49,7 +50,7 @@ export default function DetalleHogar() {
   const [cargado, setCargado] = useState(false);
   const [editando, setEditando] = useState(false);
   const [mensaje, setMensaje] = useState("");
-  const [nueva, setNueva] = useState({ fecha: new Date().toISOString().slice(0, 10), notas: "", lat: null as number | null, lon: null as number | null });
+  const [nueva, setNueva] = useState({ fecha: hoyColombia(), notas: "", lat: null as number | null, lon: null as number | null });
   const gps = useGps();
 
   const cargar = useCallback(async () => {
@@ -81,12 +82,12 @@ export default function DetalleHogar() {
 
   async function registrarVisita(e: FormEvent) {
     e.preventDefault();
-    if (!nueva.fecha || nueva.fecha > new Date().toISOString().slice(0, 10)) { setMensaje("Elija una fecha que no sea futura."); return; }
+    if (!nueva.fecha || nueva.fecha > hoyColombia()) { setMensaje("Elija una fecha que no sea futura."); return; }
     // zona_id lo asigna la base de datos a partir del hogar.
     const { error } = await crearClienteNavegador().from("visitas").insert({ hogar_id: id, zona_id: h!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon });
     if (error) { setMensaje("No se pudo registrar la visita. Intente de nuevo."); return; }
     setMensaje("Visita registrada.");
-    setNueva({ fecha: new Date().toISOString().slice(0, 10), notas: "", lat: null, lon: null });
+    setNueva({ fecha: hoyColombia(), notas: "", lat: null, lon: null });
     void cargar();
   }
 

@@ -1,4 +1,5 @@
 import type { Dificultad, TipoCaso } from "@/lib/tipos";
+import { hoyColombia } from "@/lib/fecha";
 
 export type DatosReporte = {
   zona_id: string; responsable_nombre: string; coordinador_nombre: string; fecha_jornada: string;
@@ -29,7 +30,7 @@ export function validarReporte(d: DatosReporte): Errores {
   requerir("responsable_nombre", "Escriba el nombre del responsable");
   requerir("coordinador_nombre", "Escriba el nombre del coordinador");
   requerir("fecha_jornada", "Elija la fecha de la jornada");
-  if (d.fecha_jornada && d.fecha_jornada > new Date().toISOString().slice(0, 10)) e.fecha_jornada = "La fecha no puede ser futura";
+  if (d.fecha_jornada && d.fecha_jornada > hoyColombia()) e.fecha_jornada = "La fecha no puede ser futura";
   numero("hogares_visitados");
   numero("personas_contactadas");
   numero("personas_aceptan_visita");

@@ -9,6 +9,7 @@ import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
+import { hoyColombia } from "@/lib/fecha";
 
 type Nino = {
   id: string; zona_id: string; creado_por: string; nombre: string; edad: number; parentesco: string | null; telefono: string | null;
@@ -29,7 +30,7 @@ export default function FichaNino() {
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [cargado, setCargado] = useState(false);
   const [mensaje, setMensaje] = useState("");
-  const [nueva, setNueva] = useState({ fecha: new Date().toISOString().slice(0, 10), notas: "" });
+  const [nueva, setNueva] = useState({ fecha: hoyColombia(), notas: "" });
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
@@ -74,11 +75,11 @@ export default function FichaNino() {
 
   async function registrarVisita(e: FormEvent) {
     e.preventDefault();
-    if (!nueva.fecha || nueva.fecha > new Date().toISOString().slice(0, 10)) { setMensaje("Elija una fecha que no sea futura."); return; }
+    if (!nueva.fecha || nueva.fecha > hoyColombia()) { setMensaje("Elija una fecha que no sea futura."); return; }
     const { error } = await crearClienteNavegador().from("visitas").insert({ persona_id: id, zona_id: n!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null });
     if (error) { setMensaje("No se pudo registrar la visita."); return; }
     setMensaje("Visita registrada.");
-    setNueva({ fecha: new Date().toISOString().slice(0, 10), notas: "" });
+    setNueva({ fecha: hoyColombia(), notas: "" });
     void cargar();
   }
 
