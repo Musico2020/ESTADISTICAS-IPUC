@@ -255,8 +255,8 @@ a:hover { text-decoration: underline; }
   .lateral-enlace:hover { background: var(--navy-2); color: #fff; text-decoration: none; }
   .lateral-enlace .nav-icono { display: grid; place-items: center; flex-shrink: 0; }
   .lateral-enlace[aria-current="page"], .lateral-enlace[aria-current="page"]:hover { background: var(--oro); color: var(--oro-texto); }
-  .lateral :focus-visible { outline-color: var(--oro); }
 }
+.lateral :focus-visible, .superior :focus-visible { outline-color: var(--oro); }
 .lateral-titulo { font-size: 0.8rem; font-weight: 600; color: #8b9bc9; padding: 16px 12px 6px; }
 .lateral-perfil { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); }
 .lateral-cuenta { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; color: #fff; }
@@ -297,7 +297,7 @@ a:hover { text-decoration: underline; }
   text-decoration: none; white-space: nowrap; user-select: none; transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 .boton:hover:not(:disabled) { background: #ffc933; text-decoration: none; }
-.boton:active:not(:disabled) { background: #dba400; }
+.boton:not(.secundario):not(.peligro):not(.fantasma):active:not(:disabled) { background: #dba400; }
 .boton:disabled { opacity: 0.55; cursor: not-allowed; }
 .boton.secundario { background: var(--superficie); color: var(--azul); border-color: var(--azul); }
 .boton.secundario:hover:not(:disabled) { background: var(--suave); }
@@ -628,4 +628,5 @@ td.numero { font-weight: 700; }
 .campo-direccion { display: flex; gap: 8px; flex-wrap: wrap; }
 .campo-direccion input { flex: 1 1 240px; }
 .campo-direccion .boton { min-height: 46px; flex: 0 0 auto; }
+@media (max-width: 959px) { .campo-direccion input, .campo-direccion .boton { min-height: 48px; } }
 @media (max-width: 520px) { .campo-direccion .boton { flex: 1 1 100%; } }
