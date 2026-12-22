@@ -54,6 +54,12 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
     setErrores((e) => ({ ...e, integrantes: undefined }));
   };
   const quitar = (n: number) => {
+    // Un integrante ya guardado se borra con su ficha y sus visitas al guardar la corrección: se pregunta antes.
+    const { id, nombre } = d.integrantes[n];
+    if (id) {
+      const quien = nombre.trim() || inicial?.integrantes.find((i) => i.id === id)?.nombre.trim() || `Integrante ${n + 1}`;
+      if (!window.confirm(`¿Quitar a ${quien}? Al guardar la corrección se borrará su ficha y sus visitas.`)) return;
+    }
     setD((a) => ({ ...a, integrantes: a.integrantes.filter((_, k) => k !== n) }));
     setClaves((c) => c.filter((_, k) => k !== n));
     setErrores((e) => ({ ...e, porIntegrante: e.porIntegrante?.filter((_, k) => k !== n) }));
