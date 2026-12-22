@@ -36,13 +36,31 @@ export function Paso({ numero, titulo, detalle }: { numero: number; titulo: stri
   );
 }
 
+/** Mensaje de un campo con error. usePrimerError lo busca por data-falta. */
+export function Falta({ children }: { children?: ReactNode }) {
+  return children ? <span className="error" role="alert" data-falta>{children}</span> : null;
+}
+
+/** Contador en una línea: etiqueta a la izquierda, − número + a la derecha. */
+export function ContadorFila({ nombre, etiqueta, valor, alCambiar, error }: {
+  nombre: string; etiqueta: string; valor: string; alCambiar: (v: string) => void; error?: string;
+}) {
+  return (
+    <div className="campo contador-fila">
+      <span>{etiqueta}</span>
+      <Contador nombre={nombre} etiqueta={etiqueta} valor={valor} alCambiar={alCambiar} />
+      <Falta>{error}</Falta>
+    </div>
+  );
+}
+
 // Etiqueta de campo con error debajo.
 export function Campo({ etiqueta, error, icono, children }: { etiqueta: string; error?: string; icono?: ReactNode; children: ReactNode }) {
   return (
     <label className="campo">
       <span>{icono} {etiqueta}</span>
       {children}
-      {error && <span className="error" role="alert">{error}</span>}
+      <Falta>{error}</Falta>
     </label>
   );
 }

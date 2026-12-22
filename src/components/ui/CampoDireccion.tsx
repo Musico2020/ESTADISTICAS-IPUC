@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { MapPinned } from "lucide-react";
+import { Falta } from "./Controles";
 
 type Props = {
   etiqueta: string; valor: string; error?: string; ayuda?: string;
@@ -41,7 +42,7 @@ export default function CampoDireccion({ etiqueta, valor, error, ayuda, alCambia
           <MapPinned size={17} /><span>{buscando ? "Buscando..." : "Ubicar esta dirección"}</span>
         </button>
       </div>
-      {error && <span className="error" role="alert">{error}</span>}
+      <Falta>{error}</Falta>
       {mensaje && <span className={mensaje.bien ? "tenue" : "error"} role="status" style={{ fontSize: "0.82rem" }}>{mensaje.texto}</span>}
     </div>
   );

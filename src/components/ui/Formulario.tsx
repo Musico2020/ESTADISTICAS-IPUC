@@ -1,0 +1,80 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AlertCircle, ChevronDown, Layers } from "lucide-react";
+import { Campo } from "@/components/ui/Controles";
+import type { Zona } from "@/lib/tipos";
+
+/** Al fallar la revisión, abre lo plegado que tenga el primer error, baja hasta él y pone el cursor en su campo. */
+export function usePrimerError() {
+  const formulario = useRef<HTMLFormElement>(null);
+  const [intento, setIntento] = useState(0);
+  useEffect(() => {
+    const falta = intento ? formulario.current?.querySelector<HTMLElement>("[data-falta]") : null;
+    if (!falta) return;
+    for (let d = falta.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+    falta.scrollIntoView({ block: "center" });
+    falta.closest(".campo")?.querySelector<HTMLElement>("input, select, textarea")?.focus({ preventScroll: true });
+  }, [intento]);
+  return { formulario, irAlError: () => setIntento((n) => n + 1) };
+}
+
+/** Si se envió con «Guardar y registrar otro». */
+export const esOtro = (e: FormEvent) => (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "otro";
+
+/**
+ * Parte opcional de un formulario. [abierto] solo cuenta al aparecer: después la abre y la cierra la persona.
+ * El contenido se crea al abrirla la primera vez (un mapa dentro no se carga si no se usa) o si tiene un error.
+ */
+export function Plegable({ titulo, resumen = "Opcional", abierto = false, error = false, children }: {
+  titulo: string; resumen?: string; abierto?: boolean; error?: boolean; children: ReactNode;
+}) {
+  const [alAparecer] = useState(abierto);
+  const [visto, setVisto] = useState(abierto);
+  return (
+    <details className="plegable" open={alAparecer} onToggle={(e) => { if (e.currentTarget.open) setVisto(true); }}>
+      <summary><b>{titulo}</b><span>{resumen}</span><ChevronDown size={18} aria-hidden="true" /></summary>
+      {(visto || error) && <div className="plegable-contenido">{children}</div>}
+    </details>
+  );
+}
+
+/** «Hoy, martes 22 de diciembre, Zona 3» con Cambiar. */
+export function LineaContexto({ texto, abierta = false, children }: { texto: string; abierta?: boolean; children: ReactNode }) {
+  const [alAparecer] = useState(abierta);
+  return (
+    <details className="contexto" open={alAparecer}>
+      <summary><b>{texto}</b><span>Cambiar</span></summary>
+      <div className="rejilla-campos">{children}</div>
+    </details>
+  );
+}
+
+export function SelectorZona({ zonas, valor, nombre, puedeElegir, error, alCambiar }: {
+  zonas: Zona[]; valor: string; nombre?: string; puedeElegir: boolean; error?: string; alCambiar: (id: string) => void;
+}) {
+  if (!puedeElegir) return <div className="campo"><span><Layers size={16} /> Zona</span><b>{nombre ?? "..."}</b></div>;
+  return (
+    <Campo etiqueta="Zona" error={error} icono={<Layers size={16} />}>
+      <select name="zona_id" value={valor} onChange={(e) => alCambiar(e.target.value)}>
+        <option value="">Seleccione una zona...</option>
+        {zonas.map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
+      </select>
+    </Campo>
+  );
+}
+
+/** Barra fija con el resumen y los botones. El principal va primero para que Enter lo use. */
+export function BarraGuardar({ resumen, texto, enviando, aviso, otro = false }: {
+  resumen: ReactNode; texto: string; enviando: boolean; aviso?: string; otro?: boolean;
+}) {
+  return (
+    <div className="barra-guardar">
+      {aviso && <p className="aviso aviso-peligro" role="alert"><AlertCircle size={18} /><span>{aviso}</span></p>}
+      <p className="barra-resumen">{resumen}</p>
+      <div className="barra-botones">
+        <button className="boton grande" disabled={enviando}>{enviando ? "Guardando..." : texto}</button>
+        {otro && <button className="boton secundario grande" name="modo" value="otro" disabled={enviando}>Guardar y registrar otro</button>}
+      </div>
+    </div>
+  );
+}
