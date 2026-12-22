@@ -28,7 +28,8 @@ const _casos = {'enfermo': 'Enfermo', 'sordo': 'Persona sorda', 'consejeria': 'C
 
 String _siNo(Object? v) => v == true ? 'Sí' : 'No';
 String _o(Object? v) => (v is String && v.trim().isNotEmpty) ? v : '-';
-List<Fila> _lista(Object? v) => (v as List? ?? const []).cast<Fila>();
+// Copia modificable: se ordena en el sitio y la lista vacía constante no lo permite.
+List<Fila> _lista(Object? v) => List<Fila>.of((v as List? ?? const []).cast<Fila>());
 
 class _PantallaDetalleState extends State<PantallaDetalle> {
   Fila? _r;

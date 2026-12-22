@@ -59,12 +59,19 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
 
   Future<void> _cargar() async {
     final pedido = ++_pedido;
-    final r = rangoDe(_periodo, DateTime.now(), desde: _desde, hasta: _hasta);
+    final r = rangoDe(_periodo, hoyColombia(), desde: _desde, hasta: _hasta);
     try {
       final filas = await widget.sesion.repo.registros(_config, desde: r.desde, hasta: r.hasta, zona: _zona);
       if (mounted && pedido == _pedido) setState(() { _filas = filas; _error = false; });
     } catch (_) {
-      if (mounted && pedido == _pedido) setState(() => _error = true);
+      if (!mounted || pedido != _pedido) return;
+      // Si ya hay una tabla (recarga en tiempo real o al deslizar), se conserva y solo se avisa.
+      if (_filas != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No se pudieron cargar los registros. Revise el internet.')));
+      } else {
+        setState(() => _error = true);
+      }
     }
   }
 
@@ -82,8 +89,9 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
 
   Future<void> _elegirPeriodo(Periodo p) async {
     if (p == Periodo.rango) {
-      final hoy = DateTime.now();
-      final r = await showDateRangePicker(context: context, firstDate: DateTime(2020), lastDate: hoy);
+      final hoy = hoyColombia();
+      final r = await showDateRangePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(hoy.year, hoy.month, hoy.day));
+      if (!mounted) return;
       if (r == null) return;
       String iso(DateTime d) => d.toIso8601String().substring(0, 10);
       _desde = iso(r.start);

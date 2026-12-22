@@ -82,7 +82,13 @@ void main() {
     test('un teléfono mal escrito se marca antes de guardar', () {
       final e = culto(asistentes: [Asistente('amigo', 'Ana', telefono: '12'), Asistente('amigo', 'Luis'), Asistente('hermano', 'Pedro')]);
       expect(e['a0.telefono'], 'Escriba un teléfono de 7 a 10 dígitos');
-      expect(e.keys.where((k) => k.startsWith('a')), ['a0.telefono']);
+      expect(e.keys.where(claveAsistente.hasMatch), ['a0.telefono']);
+    });
+    test('al quitar un asistente se borran sus errores, no el de «amigos»', () {
+      final e = validarCulto(zonaId: 'z1', fecha: '2026-01-10', direccion: 'Calle 1', ubicacion: const LatLng(1, 1), hermanosSinNombre: '1',
+          amigosSinNombre: 'x', ninos: '0', ofrenda: '0', asistentes: [Asistente('amigo', 'Ana', telefono: '12')]);
+      expect(e.keys, containsAll(['amigos', 'a0.telefono']));
+      expect(({...e}..removeWhere((k, _) => claveAsistente.hasMatch(k))).keys, ['amigos']);
     });
   });
 

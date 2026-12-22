@@ -45,7 +45,8 @@ class ConfigSeccion {
 }
 
 int aEntero(Object? v) => (v as num?)?.toInt() ?? 0;
-List<Fila> _lista(Object? v) => (v as List? ?? const []).cast<Fila>();
+// Copia modificable: quien la reciba puede ordenarla sin romper la lista vacía constante.
+List<Fila> _lista(Object? v) => List<Fila>.of((v as List? ?? const []).cast<Fila>());
 String zonaDe(Fila f) => ((f['zonas'] as Map?)?['nombre'] as String?) ?? '';
 
 const diasCortos = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -56,6 +57,9 @@ String fechaCorta(String iso) => '${iso.substring(8, 10)}/${iso.substring(5, 7)}
 /// Fecha en Colombia (UTC-5, sin horario de verano) de un instante guardado por la base de datos.
 String fechaColombia(String instante) =>
     DateTime.parse(instante).toUtc().subtract(const Duration(hours: 5)).toIso8601String().substring(0, 10);
+
+/// Hoy en Colombia (UTC-5 fijo): un DateTime cuyo año, mes y día son los de Colombia, sin importar la zona del teléfono.
+DateTime hoyColombia([DateTime? ahora]) => (ahora ?? DateTime.now()).toUtc().subtract(const Duration(hours: 5));
 
 String inicioColombia(String fecha) => '${fecha}T00:00:00-05:00';
 

@@ -80,5 +80,12 @@ void main() {
       expect(fechaColombia('2026-12-19T03:30:00+00:00'), '2026-12-18');
       expect(fechaColombia('2026-12-19T05:00:00.123456+00:00'), '2026-12-19');
     });
+    test('hoy es el día de Colombia aunque en UTC ya sea mañana', () {
+      final hoy = hoyColombia(DateTime.utc(2027, 1, 1, 3));
+      expect((hoy.year, hoy.month, hoy.day), (2026, 12, 31));
+      expect(rangoDe(Periodo.anio, hoy), (desde: '2026-01-01', hasta: null));
+      final tarde = hoyColombia(DateTime.utc(2026, 12, 22, 5));
+      expect((tarde.year, tarde.month, tarde.day), (2026, 12, 22));
+    });
   });
 }

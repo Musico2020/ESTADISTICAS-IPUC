@@ -100,12 +100,38 @@ class _FormularioHogarState extends State<FormularioHogar> {
         _errores.remove('integrantes');
       });
 
-  void _quitarIntegrante(int n) => setState(() {
-        _integrantes.removeAt(n);
-        _textos.removeAt(n);
-        // Los errores de integrantes se numeran por posición: se recalculan al guardar.
-        _errores.removeWhere((k, _) => k.startsWith('i'));
-      });
+  Future<void> _quitarIntegrante(int n) async {
+    final integrante = _integrantes[n];
+    // Un integrante ya guardado se borra con su ficha y sus visitas al guardar la corrección: se pregunta antes.
+    if (integrante.id != null) {
+      final escrito = _textos[n]['nombre']!.text.trim();
+      final nombre = escrito.isNotEmpty ? escrito : (integrante.nombre.trim().isNotEmpty ? integrante.nombre.trim() : 'Integrante ${n + 1}');
+      final quitar = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('¿Quitar a $nombre?'),
+          content: const Text('Al guardar la corrección se borrará su ficha y sus visitas.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancelar')),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colores.peligro),
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('Quitar'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || quitar != true) return;
+    }
+    final i = _integrantes.indexOf(integrante);
+    if (i < 0) return;
+    setState(() {
+      _integrantes.removeAt(i);
+      _textos.removeAt(i);
+      // Los errores de integrantes se numeran por posición: se recalculan al guardar.
+      _errores.removeWhere((k, _) => k.startsWith('i'));
+    });
+  }
 
   void _ubicar(LatLng p, int? precision) {
     final zona = zonaDePunto(widget.sesion.misZonas, p);

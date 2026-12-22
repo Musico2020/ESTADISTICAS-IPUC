@@ -81,6 +81,9 @@ String formatoPesos(int n) {
 
 const dias = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
+/// Claves de error de un asistente (a0.telefono, a1.telefono...), y no las de «amigos» u otro campo con a.
+final claveAsistente = RegExp(r'^a\d+\.');
+
 Map<String, String> validarCulto({
   required String? zonaId, required String fecha, required String direccion, required LatLng? ubicacion,
   required String hermanosSinNombre, required String amigosSinNombre, required String ninos, required String ofrenda,

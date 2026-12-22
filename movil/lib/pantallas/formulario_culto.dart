@@ -131,7 +131,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
   void _quitarAsistente(Asistente a) => setState(() {
         _asistentes.remove(a);
         // Los errores de teléfono se numeran por posición: se recalculan al seguir.
-        _errores.removeWhere((k, _) => k.startsWith('a'));
+        _errores.removeWhere((k, _) => claveAsistente.hasMatch(k));
       });
 
   Map<String, String> _validar([Set<String>? campos]) {
