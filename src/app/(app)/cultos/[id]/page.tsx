@@ -67,9 +67,9 @@ export default function DetalleCulto() {
   if (editando) {
     return (
       <div className="pila">
-        <h1><Pencil size={26} /><span>Corregir culto</span></h1>
+        <div className="cabecera"><h1><Pencil size={26} /><span>Corregir culto</span></h1>
+          <button className="boton fantasma" onClick={() => setEditando(false)}>Cancelar</button></div>
         <FormularioCulto inicial={aDatos(c)} cultoId={c.id} conNombre={conNombre} alGuardar={() => { setEditando(false); void cargar(); }} />
-        <button className="boton secundario" onClick={() => setEditando(false)}>Cancelar</button>
       </div>
     );
   }

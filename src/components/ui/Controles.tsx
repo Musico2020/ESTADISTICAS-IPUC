@@ -26,16 +26,6 @@ export function SiNo({ valor, alCambiar, etiqueta }: { valor: boolean; alCambiar
   );
 }
 
-// Encabezado de un paso numerado dentro de un formulario.
-export function Paso({ numero, titulo, detalle }: { numero: number; titulo: string; detalle?: ReactNode }) {
-  return (
-    <h2 className="paso">
-      <span className="paso-numero">{numero}</span>
-      <span>{titulo}{detalle && <small>{detalle}</small>}</span>
-    </h2>
-  );
-}
-
 /** Mensaje de un campo con error. usePrimerError lo busca por data-falta. */
 export function Falta({ children }: { children?: ReactNode }) {
   return children ? <span className="error" role="alert" data-falta>{children}</span> : null;

@@ -381,14 +381,6 @@ a:hover { text-decoration: underline; }
 .sino button:hover { border-color: var(--marca); }
 .sino button[aria-pressed="true"] { border-color: var(--marca); background: var(--marca-fondo); color: var(--marca); }
 
-/* Pasos numerados en formularios */
-.paso { display: flex; align-items: center; gap: 12px; }
-.paso-numero {
-  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
-  background: var(--marca); color: var(--marca-texto); font-weight: 800; font-size: 0.85rem;
-}
-.paso small { display: block; color: var(--tenue); font-size: 0.8rem; font-weight: 500; letter-spacing: 0; }
-
 /* ============================================================
    Avisos
    ============================================================ */
@@ -466,15 +458,6 @@ td.numero { font-weight: 700; }
 .punto-estado { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .punto-exito { background: var(--exito); box-shadow: 0 0 0 3px color-mix(in srgb, var(--exito) 25%, transparent); }
 .punto-aviso { background: var(--aviso); box-shadow: 0 0 0 3px color-mix(in srgb, var(--aviso) 25%, transparent); }
-
-/* Barra flotante de acciones */
-.barra-flotante-accion {
-  position: sticky; bottom: calc(var(--alto-nav) + 12px); z-index: 9;
-  background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio-md);
-  padding: 12px 16px; box-shadow: var(--sombra-flotante);
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-}
-@media (min-width: 960px) { .barra-flotante-accion { bottom: 20px; } }
 
 /* Chips */
 .chip-manzana {
@@ -557,27 +540,11 @@ td.numero { font-weight: 700; }
 }
 
 /* ============================================================
-   Formularios con resumen lateral
+   Campos en rejilla
    ============================================================ */
 .rejilla-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 14px; }
 .rejilla-campos.rejilla-4 { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 @media (max-width: 520px) { .rejilla-campos.rejilla-4 { grid-template-columns: 1fr 1fr; } }
-
-.formulario-con-resumen { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
-.resumen {
-  border-radius: 18px; padding: 20px; color: var(--marca-texto); display: flex; flex-direction: column; gap: 12px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--marca) 75%, #000), var(--marca) 60%, color-mix(in srgb, var(--marca) 75%, #fff));
-  box-shadow: var(--sombra-lg);
-}
-.resumen-titulo { font-size: 0.84rem; font-weight: 600; opacity: 0.85; }
-.resumen-total { font-size: 1.9rem; font-weight: 800; line-height: 1.1; margin-top: -6px; }
-.resumen dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.2); font-size: 0.9rem; }
-.resumen dd { font-weight: 800; }
-.resumen .aviso { background: rgba(255, 255, 255, 0.95); }
-@media (min-width: 1100px) {
-  .formulario-con-resumen { grid-template-columns: 1fr 320px; }
-  .resumen { position: sticky; top: 24px; }
-}
 
 /* ============================================================
    Encabezado de página, filtros, avatar en tablas y estado vacío
@@ -599,8 +566,6 @@ td.numero { font-weight: 700; }
 /* Integrante de un hogar dentro del formulario de BIS */
 .integrante { border: 1.5px solid var(--linea); border-radius: var(--radio-md); padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--superficie-tenue); }
 .integrante legend { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-weight: 800; }
-.integrante legend .paso-numero { width: 24px; height: 24px; font-size: 0.75rem; }
-.resumen dt { display: flex; align-items: center; gap: 6px; }
 
 /* Detalle: datos y mapa lado a lado; línea de tiempo de visitas */
 .detalle-rejilla { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
@@ -702,3 +667,13 @@ html:has(.barra-guardar .aviso) { scroll-padding-bottom: 300px; }
 /* La casilla de autorización va dentro de un .campo: que no tome el alto ni el relleno de los campos de texto, y que se vea el foco. */
 .campo .casilla input[type="checkbox"] { min-height: 0; padding: 0; }
 .campo .casilla input[type="checkbox"]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+/* Receptividad: cinco botones. */
+.escala { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.escala button { min-height: 50px; border-radius: 12px; border: 1.5px solid var(--linea-fuerte); background: var(--superficie); color: var(--texto); font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.escala button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: var(--marca-texto); }
+/* La × de una manzana elegida se puede tocar con el dedo. */
+.chip-manzana:has(button) { padding: 0 0 0 14px; gap: 2px; font-size: 0.94rem; }
+.chip-manzana button { width: 42px; height: 42px; align-items: center; justify-content: center; border-radius: 50%; }
+@media (max-width: 959px) { .chip-manzana button { width: 48px; height: 48px; } }
+/* La sección de manzanas es un .campo (para su error): los estilos de campo no tocan los controles del mapa. */
+.campo .leaflet-control-layers input { all: revert; }
