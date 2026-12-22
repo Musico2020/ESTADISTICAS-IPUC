@@ -73,6 +73,18 @@ void main() {
     expect(t.getRect(boton).bottom, lessThanOrEqualTo(640 - 48));
   });
 
+  for (final brillo in Brightness.values) {
+    testWidgets('la barra de navegación del sistema va con la hoja (${brillo.name})', (t) async {
+      await t.pumpWidget(MaterialApp(theme: temaIpuc(brillo: brillo), home: PantallaIngreso(alIngresar: (_, _) async {})));
+      final region = find.descendant(of: find.byType(PantallaIngreso), matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>));
+      final estilo = t.widget<AnnotatedRegion<SystemUiOverlayStyle>>(region.first).value;
+      expect(estilo.systemNavigationBarColor, temaIpuc(brillo: brillo).colorScheme.surface);
+      expect(estilo.systemNavigationBarIconBrightness, brillo == Brightness.light ? Brightness.dark : Brightness.light);
+      // La barra de estado queda sobre azul noche en los dos temas: iconos claros.
+      expect(estilo.statusBarIconBrightness, Brightness.light);
+    });
+  }
+
   // 480 es un celular aún más bajo: ahí el contenido no cabe y hay que desplazarlo.
   for (final alto in [640.0, 480.0]) {
     testWidgets('sin teclado, al final el botón queda sobre la barra de botones (alto $alto)', (t) async {
