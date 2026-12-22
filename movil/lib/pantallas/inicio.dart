@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../datos/modelos.dart';
+import '../datos/reglas.dart';
 import '../ui/plano.dart';
 import '../ui/tema.dart';
 import 'mapa_zona.dart';
 import 'registrar.dart';
 import 'sesion.dart';
-
-const _meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const _dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 /// Números del año en el alcance del usuario (la base de datos solo entrega lo que puede ver).
 class _Resumen {
@@ -53,8 +51,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
       Rol.coordinadorZona || Rol.liderZona => s.nombreZona(p.zonaId),
       _ => 'Todas las zonas',
     };
-    final hoy = DateTime.now();
-    final fecha = '${_dias[hoy.weekday - 1]} ${hoy.day} de ${_meses[hoy.month - 1]}';
+    final fecha = textoFecha(hoyIso()).replaceFirst('Hoy, ', '');
     final nombre = p.nombre.split(' ').first;
     return Scaffold(
       body: RefreshIndicator(

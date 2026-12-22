@@ -4,16 +4,17 @@ import 'package:latlong2/latlong.dart';
 import '../datos/reglas.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
+import '../ui/formulario.dart';
 import '../ui/mapa_casa.dart';
-import '../ui/pasos.dart';
-import '../ui/tema.dart';
 import 'sesion.dart';
 
 /// Culto en casa. Con [registro] (la fila del detalle, con sus asistentes) corrige ese culto.
 class FormularioCulto extends StatefulWidget {
-  const FormularioCulto({super.key, required this.sesion, this.registro});
+  const FormularioCulto({super.key, required this.sesion, this.registro, this.gps = ubicacionActual});
   final Sesion sesion;
   final Map<String, dynamic>? registro;
+  /// Cómo pedir la ubicación; las pruebas la reemplazan.
+  final Future<(LatLng?, int?, String?)> Function() gps;
   @override
   State<FormularioCulto> createState() => _FormularioCultoState();
 }
@@ -38,14 +39,26 @@ class _FormularioCultoState extends State<FormularioCulto> {
   bool _seOro = false;
   bool _gps = false;
   bool _enviando = false;
-  String? _aviso;
   Map<String, String> _errores = {};
+  List<CasaReciente> _casas = const [];
+  int _vuelta = 0;
+  // Sube cuando la persona cambia de casa, punto o zona: lo que responda tarde (GPS o dirección) se descarta.
+  final _vigencia = ValueNotifier(0);
 
   bool get _corrigiendo => widget.registro != null;
+
+  /// Se calcula al pintar para que siga a la zona y al punto, vengan de donde vengan.
+  String? get _aviso {
+    final punto = _ubicacion, s = widget.sesion;
+    if (punto == null || zonaDePunto(s.misZonas, punto)?.id == _zona && _zona != null) return null;
+    final nombre = s.nombreZona(_zona);
+    return 'La ubicación queda fuera de ${nombre.isEmpty ? 'sus zonas' : nombre}. Verifique el punto antes de guardar.';
+  }
 
   @override
   void initState() {
     super.initState();
+    _vigencia.addListener(_soltarGps);
     final r = widget.registro;
     if (r != null) {
       _zona = r['zona_id'] as String;
@@ -66,10 +79,12 @@ class _FormularioCultoState extends State<FormularioCulto> {
       }
     }
     _cargarConocidos();
+    _cargarCasas();
   }
 
   @override
   void dispose() {
+    _vigencia.dispose();
     _focoDireccion.dispose();
     for (final c in [_direccion, _dueno, _hermanos, _amigos, _ninos, _ofrenda, _observaciones]) {
       c.dispose();
@@ -88,12 +103,61 @@ class _FormularioCultoState extends State<FormularioCulto> {
     }
   }
 
+  Future<void> _cargarCasas() async {
+    final zona = _zona;
+    if (zona == null || _corrigiendo) return;
+    try {
+      final c = await widget.sesion.repo.casasDeCultos(zona);
+      if (mounted && zona == _zona) setState(() => _casas = c);
+    } catch (_) {
+      // Sin conexión: la dirección se escribe igual.
+    }
+  }
+
+  void _elegirCasa(CasaReciente c) {
+    _direccion.text = c.direccion;
+    _dueno.text = c.dueno;
+    _vigencia.value++;
+    setState(() {
+      _ubicacion = c.punto;
+      _precision = null;
+      _errores = {..._errores}..remove('direccion')..remove('ubicacion');
+    });
+  }
+
+  /// Deja el formulario listo para otro culto con la misma fecha y zona.
+  void _limpiar() {
+    _vigencia.value++;
+    FocusManager.instance.primaryFocus?.unfocus();
+    for (final c in [_direccion, _dueno, _ofrenda, _observaciones]) {
+      c.clear();
+    }
+    for (final c in [_hermanos, _amigos, _ninos]) {
+      c.text = '0';
+    }
+    setState(() {
+      _asistentes.clear();
+      _ubicacion = null;
+      _precision = null;
+      _enfermos = _seOro = false;
+      _errores = {};
+      _vuelta++;
+    });
+    _cargarCasas();
+    _cargarConocidos();
+  }
+
+  void _soltarGps() {
+    if (mounted && _gps) setState(() => _gps = false);
+  }
+
   void _quitar(String c) => setState(() => _errores = {..._errores}..remove(c));
 
   void _cambiarZona(String? z) {
     if (z == _zona) return;
-    setState(() { _zona = z; _errores.remove('zona'); });
+    setState(() { _zona = z; _casas = const []; _errores.remove('zona'); });
     _cargarConocidos();
+    _cargarCasas();
   }
 
   void _ubicar(LatLng p, int? precision) {
@@ -103,15 +167,15 @@ class _FormularioCultoState extends State<FormularioCulto> {
     setState(() {
       _ubicacion = p;
       _precision = precision;
-      _aviso = zona?.id == _zona ? null : 'La ubicación queda fuera de ${s.nombreZona(_zona).isEmpty ? 'sus zonas' : s.nombreZona(_zona)}. Verifique el punto antes de guardar.';
       _errores = {..._errores}..remove('ubicacion');
     });
   }
 
   Future<void> _usarGps() async {
+    final turno = ++_vigencia.value;
     setState(() => _gps = true);
-    final (punto, precision, error) = await ubicacionActual();
-    if (!mounted) return;
+    final (punto, precision, error) = await widget.gps();
+    if (!mounted || turno != _vigencia.value) return;
     setState(() => _gps = false);
     if (punto != null) {
       _ubicar(punto, precision);
@@ -134,19 +198,16 @@ class _FormularioCultoState extends State<FormularioCulto> {
         _errores.removeWhere((k, _) => claveAsistente.hasMatch(k));
       });
 
-  Map<String, String> _validar([Set<String>? campos]) {
+  bool _validar() {
     final e = validarCulto(zonaId: _zona, fecha: _fecha, direccion: _direccion.text, ubicacion: _ubicacion,
         hermanosSinNombre: _hermanos.text, amigosSinNombre: _amigos.text, ninos: _ninos.text, ofrenda: _ofrenda.text, asistentes: _asistentes);
-    // Solo se marcan los errores del paso que se está revisando.
-    setState(() => _errores = campos == null ? e : {for (final k in e.keys) if (campos.contains(k)) k: e[k]!});
-    return e;
+    setState(() => _errores = e);
+    if (e.isNotEmpty) irAlPrimerError(context);
+    return e.isEmpty;
   }
 
-  Future<void> _guardar() async {
-    if (_validar().isNotEmpty) {
-      avisar(context, 'Revise los campos marcados', error: true);
-      return;
-    }
+  Future<void> _guardar({bool otro = false}) async {
+    if (!_validar()) return;
     String? o(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     setState(() => _enviando = true);
     try {
@@ -159,8 +220,13 @@ class _FormularioCultoState extends State<FormularioCulto> {
         'hubo_enfermos': _enfermos, 'se_oro_enfermos': _enfermos && _seOro, 'observaciones': o(_observaciones),
       }, [for (final a in _asistentes) a.aFila()]);
       if (!mounted) return;
-      avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Culto guardado. Ya aparece en el mapa.');
-      Navigator.of(context).pop(true);
+      if (otro) {
+        avisar(context, 'Culto guardado. Ya puede registrar el siguiente.');
+        _limpiar();
+      } else {
+        avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Culto guardado. Ya aparece en el mapa.');
+        Navigator.of(context).pop(true);
+      }
     } on SinPermiso {
       if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
     } catch (_) {
@@ -172,27 +238,33 @@ class _FormularioCultoState extends State<FormularioCulto> {
   ({int hermanos, int amigos}) get _totales => totalesCulto(_asistentes, _hermanos.text, _amigos.text);
   int get _total => _totales.hermanos + _totales.amigos + (int.tryParse(_ninos.text.trim()) ?? 0);
 
+  String _cuantos(int n, String cosa) => '$n ${n == 1 ? cosa : '${cosa}s'}';
+
   Widget _filaAsistente(Asistente a) {
     final n = _asistentes.indexOf(a);
-    return Padding(
+    final error = _errores['a$n.telefono'];
+    // La clave va por fuera: al quitar un nombre, los demás conservan lo escrito.
+    return PuntoError(
+      error,
       key: ObjectKey(a),
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Padding(padding: EdgeInsets.only(top: 12), child: Icon(Icons.person, size: 18)),
-        const SizedBox(width: 8),
-        Expanded(child: Padding(padding: const EdgeInsets.only(top: 12), child: Text(a.nombre, style: const TextStyle(fontWeight: FontWeight.w600)))),
-        if (a.tipo == 'amigo')
-          SizedBox(
-            width: 150,
-            child: TextFormField(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.person, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text(a.nombre, style: const TextStyle(fontWeight: FontWeight.w600))),
+            IconButton(tooltip: 'Quitar', icon: const Icon(Icons.close), onPressed: () => _quitarAsistente(a)),
+          ]),
+          if (a.tipo == 'amigo')
+            TextFormField(
               initialValue: a.telefono,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(labelText: 'Teléfono (opcional)', isDense: true, errorText: _errores['a$n.telefono'], errorMaxLines: 2),
+              decoration: InputDecoration(labelText: 'Teléfono (opcional)', isDense: true, errorText: error, errorMaxLines: 2),
               onChanged: (v) { a.telefono = v; if (_errores.containsKey('a$n.telefono')) _quitar('a$n.telefono'); },
             ),
-          ),
-        IconButton(tooltip: 'Quitar', icon: const Icon(Icons.close), onPressed: () => _quitarAsistente(a)),
-      ]),
+        ]),
+      ),
     );
   }
 
@@ -201,70 +273,78 @@ class _FormularioCultoState extends State<FormularioCulto> {
     final s = widget.sesion;
     final hermanos = _asistentes.where((a) => a.tipo == 'hermano').toList();
     final amigos = _asistentes.where((a) => a.tipo == 'amigo').toList();
-    return ConSeccion(
-      Colores.cultos,
-      FormularioPorPasos(
-        titulo: _corrigiendo ? 'Corregir culto' : 'Culto en casa',
-        textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar culto',
-        enviando: _enviando,
-        validar: _validar,
-        guardar: _guardar,
-        pasos: [
-          Paso('La casa', campos: const {'fecha', 'zona', 'direccion', 'ubicacion'}, () => [
-                Seccion('¿Dónde fue el culto?', icono: Icons.home, [
-                  SelectorFecha(etiqueta: 'Fecha del culto', valor: _fecha, error: _errores['fecha'], alCambiar: (f) => setState(() { _fecha = f; _errores.remove('fecha'); })),
-                  SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: _cambiarZona),
-                  Campo('Nombre del dueño de la casa (opcional)', _dueno, icono: Icons.person, ayuda: 'Ej: Hna. Rosa Pérez'),
-                  Campo('Dirección de la casa', _direccion, icono: Icons.place, foco: _focoDireccion, error: _errores['direccion'],
-                      ayuda: 'Ej: Calle 18B # 19-30', alCambiar: () => _quitar('direccion')),
-                  BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion,
-                      alUbicar: (p) => _ubicar(p, null)),
-                  BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
-                  MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) => _ubicar(p, null)),
-                  if (_aviso != null) Aviso(_aviso!, bien: false),
-                ]),
-              ]),
-          Paso('Asistencia · $_total', campos: {'hermanos', 'amigos', 'ninos', 'ofrenda', for (var n = 0; n < _asistentes.length; n++) 'a$n.telefono'}, () => [
-                if (_ubicacion != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Aviso('Casa ubicada · ${_direccion.text.trim()}')),
-                Seccion('Hermanos', icono: Icons.people, detalle: 'Con nombre: ${hermanos.length} · Total: ${_totales.hermanos}', [
-                  _NuevoNombre(etiqueta: 'Nombre del hermano', conocidos: _conocidos.hermanos, excluir: [for (final a in hermanos) a.nombre],
-                      alAgregar: (nombre, _) => _agregar('hermano', nombre, '')),
-                  for (final a in hermanos) _filaAsistente(a),
-                  Contador('Hermanos sin nombre', _hermanos, error: _errores['hermanos'], alCambiar: () { _quitar('hermanos'); setState(() {}); }),
-                ]),
-                Seccion('Amigos', icono: Icons.emoji_people, detalle: 'Con nombre: ${amigos.length} · Total: ${_totales.amigos}', [
-                  _NuevoNombre(etiqueta: 'Nombre del amigo', conocidos: _conocidos.amigos, excluir: [for (final a in amigos) a.nombre],
-                      alAgregar: (nombre, telefono) => _agregar('amigo', nombre, telefono)),
-                  for (final a in amigos) _filaAsistente(a),
-                  Contador('Amigos sin nombre', _amigos, error: _errores['amigos'], alCambiar: () { _quitar('amigos'); setState(() {}); }),
-                ]),
-                Seccion('Niños y ofrenda', icono: Icons.child_care, [
-                  Contador('Niños', _ninos, error: _errores['ninos'], alCambiar: () { _quitar('ninos'); setState(() {}); }),
-                  Campo('Ofrenda (pesos)', _ofrenda, numero: true, icono: Icons.payments, ayuda: 'Ej: 50000', error: _errores['ofrenda'], alCambiar: () => _quitar('ofrenda')),
-                ]),
-              ]),
-          Paso('Enfermos', () => [
-                Seccion('Enfermos y observaciones', icono: Icons.healing, [
-                  SiNo('¿Hubo personas enfermas?', _enfermos, (v) => setState(() { _enfermos = v; if (!v) _seOro = false; })),
-                  if (_enfermos) SiNo('¿Se oró por ellas?', _seOro, (v) => setState(() => _seOro = v)),
-                  Campo('Observaciones (opcional)', _observaciones, lineas: 3),
-                ]),
-                Resumen([
-                  ('Dueño', _dueno.text.trim().isEmpty ? '-' : _dueno.text.trim()),
-                  ('Personas', '$_total'),
-                  ('Ofrenda', formatoPesos(pesos(_ofrenda.text) ?? 0)),
-                  ('Zona', s.nombreZona(_zona)),
-                ]),
-              ]),
-        ],
-      ),
+    final zona = s.nombreZona(_zona);
+    return FormularioUnico(
+      titulo: _corrigiendo ? 'Corregir culto' : 'Nuevo culto',
+      resumen: _cuantos(_total, 'persona'),
+      textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar culto',
+      enviando: _enviando,
+      vuelta: _vuelta,
+      guardar: _guardar,
+      guardarOtro: _corrigiendo ? null : () => _guardar(otro: true),
+      hijos: [
+        LineaContexto(
+          texto: '${textoFecha(_fecha)}, ${zona.isEmpty ? 'elija la zona' : zona.replaceAll(' ', '\u00a0')}',
+          abierta: _zona == null,
+          conError: _errores.containsKey('fecha') || _errores.containsKey('zona'),
+          hijos: [
+            SelectorFecha(etiqueta: 'Fecha del culto', valor: _fecha, error: _errores['fecha'], alCambiar: (f) => setState(() { _fecha = f; _errores.remove('fecha'); })),
+            SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'], alCambiar: (z) { _vigencia.value++; _cambiarZona(z); }),
+          ],
+        ),
+        Seccion('La casa', [
+          CasasRecientes(casas: _casas, elegida: _direccion.text, alElegir: _elegirCasa),
+          Campo('Dirección de la casa', _direccion, foco: _focoDireccion, error: _errores['direccion'], ayuda: 'Ej: Calle 18B # 19-30', alCambiar: () => _quitar('direccion')),
+          BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
+          BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
+          MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p, null); }, alto: 200),
+          if (_aviso != null) Aviso(_aviso!, bien: false),
+        ]),
+        Seccion('Asistencia y ofrenda', detalle: _asistentes.isEmpty ? null : 'Total: ${_cuantos(_totales.hermanos, 'hermano')} y ${_cuantos(_totales.amigos, 'amigo')}', [
+          Contador(hermanos.isEmpty ? 'Hermanos' : 'Hermanos sin nombre', _hermanos, error: _errores['hermanos'], alCambiar: () => _quitar('hermanos')),
+          Contador(amigos.isEmpty ? 'Amigos' : 'Amigos sin nombre', _amigos, error: _errores['amigos'], alCambiar: () => _quitar('amigos')),
+          Contador('Niños', _ninos, error: _errores['ninos'], alCambiar: () => _quitar('ninos')),
+          const SizedBox(height: 10),
+          Campo('Ofrenda (pesos)', _ofrenda, numero: true, ayuda: 'Ej: 50000', error: _errores['ofrenda'], alCambiar: () => _quitar('ofrenda')),
+        ]),
+        Plegable(
+          titulo: 'Nombres de asistentes',
+          resumen: _asistentes.isEmpty ? 'Opcional' : '${_asistentes.length}',
+          abierto: _asistentes.isNotEmpty,
+          conError: _errores.keys.any(claveAsistente.hasMatch),
+          hijos: [
+            _NuevoNombre(key: const ValueKey('hermano'), etiqueta: 'Nombre del hermano', conocidos: _conocidos.hermanos, excluir: [for (final a in hermanos) a.nombre],
+                alAgregar: (nombre, _) => _agregar('hermano', nombre, '')),
+            for (final a in hermanos) _filaAsistente(a),
+            _NuevoNombre(key: const ValueKey('amigo'), etiqueta: 'Nombre del amigo', conocidos: _conocidos.amigos, excluir: [for (final a in amigos) a.nombre],
+                alAgregar: (nombre, telefono) => _agregar('amigo', nombre, telefono)),
+            for (final a in amigos) _filaAsistente(a),
+          ],
+        ),
+        Plegable(
+          titulo: 'Dueño de la casa',
+          resumen: _dueno.text.trim().isEmpty ? 'Opcional' : _dueno.text.trim(),
+          abierto: _dueno.text.trim().isNotEmpty,
+          hijos: [Campo('Nombre del dueño', _dueno, ayuda: 'Ej: Hna. Rosa Pérez', alCambiar: () => setState(() {}))],
+        ),
+        Plegable(
+          titulo: 'Enfermos y observaciones',
+          resumen: _enfermos ? 'Hubo enfermos' : _observaciones.text.trim().isEmpty ? 'Opcional' : 'Con observaciones',
+          abierto: _enfermos || _observaciones.text.trim().isNotEmpty,
+          hijos: [
+            SiNo('¿Hubo personas enfermas?', _enfermos, (v) => setState(() { _enfermos = v; if (!v) _seOro = false; })),
+            if (_enfermos) SiNo('¿Se oró por ellas?', _seOro, (v) => setState(() => _seOro = v)),
+            Campo('Observaciones', _observaciones, lineas: 3, alCambiar: () => setState(() {})),
+          ],
+        ),
+      ],
     );
   }
 }
 
 /// Campo para escribir un nombre, con sugerencias de los ya usados en la zona y botón + para agregarlo.
 class _NuevoNombre extends StatefulWidget {
-  const _NuevoNombre({required this.etiqueta, required this.conocidos, required this.excluir, required this.alAgregar});
+  const _NuevoNombre({super.key, required this.etiqueta, required this.conocidos, required this.excluir, required this.alAgregar});
   final String etiqueta;
   final List<Sugerencia> conocidos;
   final List<String> excluir;
@@ -298,7 +378,6 @@ class _NuevoNombreState extends State<_NuevoNombre> {
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 labelText: widget.etiqueta,
-                prefixIcon: const Icon(Icons.person_add_alt),
                 suffixIcon: IconButton(tooltip: 'Agregar', icon: const Icon(Icons.add_circle), onPressed: () => _agregar(campo.text)),
               ),
               onSubmitted: _agregar,

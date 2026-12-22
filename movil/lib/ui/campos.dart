@@ -7,6 +7,36 @@ import 'package:latlong2/latlong.dart';
 
 import '../datos/modelos.dart';
 import '../datos/reglas.dart';
+import 'tema.dart';
+
+/// Marca dónde está un campo que puede tener error, para que [irAlPrimerError] lo encuentre.
+class PuntoError extends StatelessWidget {
+  const PuntoError(this.error, {super.key, required this.child});
+  final String? error;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+/// Baja hasta el primer campo con error dentro de [raiz]. Espera al siguiente cuadro, cuando lo plegado ya se abrió.
+void irAlPrimerError(BuildContext raiz) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!raiz.mounted) return;
+      // Sin teclado se ve más del formulario.
+      FocusManager.instance.primaryFocus?.unfocus();
+      Element? primero;
+      void buscar(Element e) {
+        if (primero != null) return;
+        final w = e.widget;
+        if (w is PuntoError && w.error != null) {
+          primero = e;
+        } else {
+          e.visitChildren(buscar);
+        }
+      }
+
+      raiz.visitChildElements(buscar);
+      if (primero != null) Scrollable.ensureVisible(primero!, alignment: 0.2, duration: const Duration(milliseconds: 250));
+    });
 
 /// Campo de texto con su mensaje de error. Los errores se quitan al escribir (ver alCambiar del formulario).
 class Campo extends StatelessWidget {
@@ -23,7 +53,7 @@ class Campo extends StatelessWidget {
   final FocusNode? foco;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => PuntoError(error, child: Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextField(
           controller: control,
@@ -34,7 +64,7 @@ class Campo extends StatelessWidget {
           onChanged: (_) => alCambiar?.call(),
           decoration: InputDecoration(labelText: etiqueta, hintText: ayuda, errorText: error, prefixIcon: icono == null ? null : Icon(icono)),
         ),
-      );
+      ));
 }
 
 /// Etiqueta pequeña en negrita sobre un control.
@@ -64,50 +94,53 @@ class Contador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    final borde = error == null ? const Color(0xFFCFD5E3) : Theme.of(context).colorScheme.error;
-    Widget boton(String signo, String nombre, VoidCallback? accion) => Semantics(
+    final esquema = Theme.of(context).colorScheme;
+    Widget boton(IconData icono, String nombre, VoidCallback? accion) => Semantics(
           button: true,
+          enabled: accion != null,
           label: '$nombre a $etiqueta',
           child: Material(
-            color: color.withValues(alpha: 0.10),
-            child: InkWell(
-              onTap: accion,
-              child: SizedBox(width: 58, height: 54, child: Center(child: Text(signo, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: accion == null ? color.withValues(alpha: 0.35) : color)))),
-            ),
+            color: esquema.secondaryContainer.withValues(alpha: accion == null ? 0.45 : 1),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(onTap: accion, child: SizedBox.square(dimension: 48, child: Icon(icono, color: esquema.primary.withValues(alpha: accion == null ? 0.4 : 1)))),
           ),
         );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Etiqueta(etiqueta),
-        ListenableBuilder(
-          listenable: control,
-          builder: (context, _) => Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: borde, width: 1.5), color: Theme.of(context).colorScheme.surface),
-            clipBehavior: Clip.antiAlias,
-            child: Row(children: [
-              boton('−', 'Restar uno', _n > 0 ? () => _poner(_n - 1) : null),
-              Expanded(
+    return PuntoError(
+      error,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ListenableBuilder(
+            listenable: control,
+            builder: (context, _) => Row(children: [
+              Expanded(child: Text(etiqueta, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
+              boton(Icons.remove, 'Restar uno', _n > 0 ? () => _poner(_n - 1) : null),
+              Semantics(
+                label: etiqueta,
+                child: SizedBox(
+                width: 72,
                 child: TextField(
                   controller: control,
                   textAlign: TextAlign.center,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                  onTap: () => control.selection = TextSelection(baseOffset: 0, extentOffset: control.text.length),
                   onChanged: (_) => alCambiar?.call(),
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-                  decoration: InputDecoration(
-                    hintText: '0', filled: false, isDense: true, semanticCounterText: etiqueta,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  decoration: const InputDecoration(
+                    hintText: '—', filled: false, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 8),
                     border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, errorBorder: InputBorder.none,
                   ),
                 ),
+                ),
               ),
-              boton('+', 'Sumar uno', () => _poner(_n + 1)),
+              boton(Icons.add, 'Sumar uno', () => _poner(_n + 1)),
             ]),
           ),
-        ),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 6, left: 4), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12.5))),
-      ]),
+          if (error != null) Text(error!, style: TextStyle(color: esquema.error, fontSize: 12.5)),
+        ]),
+      ),
     );
   }
 }
@@ -184,7 +217,7 @@ class Casilla extends StatelessWidget {
   }
 }
 
-/// Tarjeta de un bloque del formulario, con ícono o número de paso en el color de la sección.
+/// Tarjeta de un bloque del formulario o del detalle.
 class Seccion extends StatelessWidget {
   const Seccion(this.titulo, this.hijos, {super.key, this.icono, this.detalle});
   final String titulo;
@@ -193,25 +226,20 @@ class Seccion extends StatelessWidget {
   final String? detalle;
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
+    final tenue = Theme.of(context).colorScheme.onSurfaceVariant;
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            if (icono != null)
-              Container(
-                width: 36, height: 36, margin: const EdgeInsets.only(right: 10),
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
-                child: Icon(icono, color: color, size: 20),
-              ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(titulo, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
-                if (detalle != null) Text(detalle!, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(titulo, style: const TextStyle(fontFamily: letraTitulo, fontSize: 18, fontWeight: FontWeight.w600)),
+                if (detalle != null) Text(detalle!, style: TextStyle(fontSize: 12.5, color: tenue)),
               ]),
             ),
+            if (icono != null) Icon(icono, color: tenue, size: 20),
           ]),
           const SizedBox(height: 14),
           ...hijos,
@@ -228,7 +256,9 @@ class Aviso extends StatelessWidget {
   final bool bien;
   @override
   Widget build(BuildContext context) {
-    final color = bien ? const Color(0xFF059669) : const Color(0xFFD97706);
+    // En el tema oscuro, tonos más claros para que se lea.
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+    final color = bien ? Color(oscuro ? 0xFF34D399 : 0xFF059669) : Color(oscuro ? 0xFFFBBF24 : 0xFFD97706);
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -260,13 +290,16 @@ class SelectorZona extends StatelessWidget {
         child: InputDecorator(decoration: const InputDecoration(labelText: 'Zona', prefixIcon: Icon(Icons.layers)), child: Text(nombre, style: const TextStyle(fontWeight: FontWeight.w700))),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: DropdownButtonFormField<String>(
-        initialValue: valor,
-        items: [for (final z in zonas) DropdownMenuItem(value: z.id, child: Text(z.nombre))],
-        onChanged: alCambiar,
-        decoration: InputDecoration(labelText: 'Zona', errorText: error, prefixIcon: const Icon(Icons.layers)),
+    return PuntoError(
+      error,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: DropdownButtonFormField<String>(
+          initialValue: valor,
+          items: [for (final z in zonas) DropdownMenuItem(value: z.id, child: Text(z.nombre))],
+          onChanged: alCambiar,
+          decoration: InputDecoration(labelText: 'Zona', errorText: error, prefixIcon: const Icon(Icons.layers)),
+        ),
       ),
     );
   }
@@ -281,7 +314,7 @@ class Desplegable extends StatelessWidget {
   final ValueChanged<String?> alCambiar;
   final String? error;
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => PuntoError(error, child: Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: DropdownButtonFormField<String>(
           initialValue: valor == null || valor!.isEmpty ? null : valor,
@@ -289,7 +322,7 @@ class Desplegable extends StatelessWidget {
           onChanged: alCambiar,
           decoration: InputDecoration(labelText: etiqueta, errorText: error),
         ),
-      );
+      ));
 }
 
 class SelectorFecha extends StatelessWidget {
@@ -299,7 +332,7 @@ class SelectorFecha extends StatelessWidget {
   final ValueChanged<String> alCambiar;
   final String? error;
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => PuntoError(error, child: Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -317,7 +350,7 @@ class SelectorFecha extends StatelessWidget {
             child: Text(valor, style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ),
-      );
+      ));
 }
 
 /// Botón de GPS con el estado de la ubicación debajo.
@@ -330,7 +363,7 @@ class BotonUbicacion extends StatelessWidget {
   final String? error;
   final bool opcional;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => PuntoError(error, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         OutlinedButton.icon(
           onPressed: buscando ? null : alTocar,
           icon: const Icon(Icons.my_location),
@@ -342,7 +375,7 @@ class BotonUbicacion extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: 8), child: Text('Estando en la casa, toque el botón. También puede tocar el mapa para marcar el punto.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
         const SizedBox(height: 10),
-      ]);
+      ]));
 }
 
 /// Pide la ubicación una sola vez; no sigue a nadie.
@@ -370,7 +403,7 @@ void avisar(BuildContext context, String texto, {bool error = false}) => Scaffol
 /// Busca en el mapa la dirección escrita. Sola, 1,5 s después de dejar de escribir o al salir del campo,
 /// si todavía no hay punto marcado. El botón siempre busca y mueve el punto.
 class BotonDireccion extends StatefulWidget {
-  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar, this.hayPunto = false, this.foco});
+  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar, this.hayPunto = false, this.foco, this.vigencia});
   final TextEditingController direccion;
   final Future<({LatLng? punto, String mensaje})> Function(String) buscar;
   final void Function(LatLng) alUbicar;
@@ -378,6 +411,9 @@ class BotonDireccion extends StatefulWidget {
   final bool hayPunto;
   /// Foco del campo de la dirección, para buscar al pasar al campo siguiente.
   final FocusNode? foco;
+  /// Cambia cuando la persona hace algo que deja vieja la búsqueda en curso (elegir una casa, tocar el mapa,
+  /// cambiar de zona, pedir el GPS): su respuesta se descarta. El botón también la cambia al pedir.
+  final ValueNotifier<int>? vigencia;
   @override
   State<BotonDireccion> createState() => _BotonDireccionState();
 }
@@ -394,6 +430,7 @@ class _BotonDireccionState extends State<BotonDireccion> {
     super.initState();
     widget.direccion.addListener(_alEscribir);
     widget.foco?.addListener(_alCambiarFoco);
+    widget.vigencia?.addListener(_anular);
   }
 
   @override
@@ -401,7 +438,12 @@ class _BotonDireccionState extends State<BotonDireccion> {
     _espera?.cancel();
     widget.direccion.removeListener(_alEscribir);
     widget.foco?.removeListener(_alCambiarFoco);
+    widget.vigencia?.removeListener(_anular);
     super.dispose();
+  }
+
+  void _anular() {
+    if (mounted && _buscando) setState(() => _buscando = false);
   }
 
   void _alEscribir() {
@@ -434,17 +476,22 @@ class _BotonDireccionState extends State<BotonDireccion> {
   Future<void> _buscar(String texto, {required bool sola}) async {
     _espera?.cancel();
     _ultimo = texto;
+    // Pedirla con el botón deja viejo lo anterior (un GPS en camino); la búsqueda sola no.
+    if (!sola) widget.vigencia?.value++;
+    final turno = widget.vigencia?.value;
+    bool vieja() => !mounted || turno != widget.vigencia?.value;
     setState(() { _buscando = true; _mensaje = null; });
     try {
       final r = await widget.buscar(texto);
-      if (!mounted) return;
+      if (vieja()) return;
       // Si mientras buscaba se marcó el punto con el GPS o el mapa, la búsqueda sola no lo mueve.
       if (r.punto != null && !(sola && widget.hayPunto)) widget.alUbicar(r.punto!);
       setState(() { _mensaje = r.mensaje; _bien = r.punto != null; });
     } catch (_) {
-      if (mounted) setState(() { _mensaje = 'No se pudo buscar la dirección. Revise el internet.'; _bien = false; });
+      if (vieja()) return;
+      setState(() { _mensaje = 'No se pudo buscar la dirección. Revise el internet.'; _bien = false; });
     }
-    if (mounted) setState(() => _buscando = false);
+    if (!vieja()) setState(() => _buscando = false);
   }
 
   @override

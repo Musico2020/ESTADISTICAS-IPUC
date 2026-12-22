@@ -298,3 +298,28 @@ bool debeUbicarSolo({required String texto, required bool hayPunto, required Str
   final t = texto.trim();
   return !hayPunto && t.length >= 5 && RegExp(r'\d').hasMatch(t) && t != ultimoBuscado?.trim();
 }
+
+const meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/// «Hoy, martes 22 de diciembre» o «Miércoles 16 de diciembre». El año solo aparece si no es el actual.
+String textoFecha(String iso, {String? hoy}) {
+  final d = DateTime.parse(iso), actual = hoy ?? hoyIso();
+  final texto = '${dias[d.weekday]} ${d.day} de ${meses[d.month]}';
+  if (iso == actual) return 'Hoy, ${texto[0].toLowerCase()}${texto.substring(1)}';
+  return iso.substring(0, 4) == actual.substring(0, 4) ? texto : '$texto de ${d.year}';
+}
+
+typedef CasaReciente = ({String direccion, String dueno, LatLng punto});
+
+/// Casas distintas donde ya hubo culto. Las filas vienen de la más reciente a la más antigua.
+List<CasaReciente> casasRecientes(List<Map<String, dynamic>> filas, {int tope = 8}) {
+  final vistas = <String>{};
+  final casas = <CasaReciente>[];
+  for (final f in filas) {
+    final direccion = (f['direccion'] as String).trim();
+    if (direccion.isEmpty || !vistas.add(normalizar(direccion).replaceAll(RegExp(r'\s+'), ' '))) continue;
+    casas.add((direccion: direccion, dueno: (f['dueno_casa'] as String?) ?? '', punto: LatLng((f['lat'] as num).toDouble(), (f['lon'] as num).toDouble())));
+    if (casas.length == tope) break;
+  }
+  return casas;
+}

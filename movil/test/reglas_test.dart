@@ -190,4 +190,17 @@ void main() {
       expect(reporte(dificultad: 'otra').keys, contains('dificultad_otra'));
     });
   });
+
+  test('casas recientes: una por dirección, la más reciente primero y con tope', () {
+    Map<String, dynamic> f(String d, [String? dueno]) => {'direccion': d, 'dueno_casa': dueno, 'lat': 10.4, 'lon': -73.2};
+    final r = casasRecientes([f('Calle 18B # 19-30', 'Rosa'), f('Carrera 21 # 17-08'), f('calle 18b  # 19-30', 'Otra')]);
+    expect(r.map((c) => (c.direccion, c.dueno)), [('Calle 18B # 19-30', 'Rosa'), ('Carrera 21 # 17-08', '')]);
+    expect(casasRecientes([for (var n = 0; n < 20; n++) f('Calle $n')]), hasLength(8));
+  });
+
+  test('la fecha se escribe en palabras y dice si es hoy', () {
+    expect(textoFecha('2026-12-22', hoy: '2026-12-22'), 'Hoy, martes 22 de diciembre');
+    expect(textoFecha('2026-12-16', hoy: '2026-12-22'), 'Miércoles 16 de diciembre');
+    expect(textoFecha('2025-12-31', hoy: '2026-12-22'), 'Miércoles 31 de diciembre de 2025');
+  });
 }

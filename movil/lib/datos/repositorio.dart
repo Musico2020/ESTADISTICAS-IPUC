@@ -135,6 +135,10 @@ class Repositorio {
     );
   }
 
+  /// Casas donde ya hubo culto en la zona, para no volver a escribir la dirección ni marcar el punto.
+  Future<List<CasaReciente>> casasDeCultos(String zona) async => casasRecientes(await db
+      .from('cultos').select('direccion,dueno_casa,lat,lon').eq('zona_id', zona).order('fecha', ascending: false).limit(200));
+
   Future<String> guardarPersona(Map<String, dynamic> fila) async =>
       (await db.from('personas').insert(fila).select('id').single())['id'] as String;
 

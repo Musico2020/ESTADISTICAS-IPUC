@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import '../datos/modelos.dart';
 import '../datos/repositorio.dart';
 import 'mapa_base.dart';
+import 'tema.dart';
 
 const _textoFuente = {
   'microsoft': 'Casa detectada en la imagen satelital',
@@ -72,6 +73,8 @@ class _MapaConCasaState extends State<MapaConCasa> {
               color: Colors.white, borderRadius: BorderRadius.circular(10), elevation: 2,
               child: IconButton(
                 tooltip: _satelite ? 'Ver mapa' : 'Ver satélite',
+                // El botón es blanco en los dos temas: el icono va siempre oscuro.
+                color: Colores.navy,
                 icon: Icon(_satelite ? Icons.map : Icons.satellite_alt),
                 onPressed: () => setState(() => _satelite = !_satelite),
               ),
