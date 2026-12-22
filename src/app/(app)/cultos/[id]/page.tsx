@@ -11,15 +11,16 @@ import { DIAS, formatoPesos, type DatosCulto } from "@/lib/culto/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import type { Zona } from "@/lib/tipos";
 
+type Asistente = { tipo: "hermano" | "amigo"; nombre: string; telefono: string | null };
 type Culto = {
-  id: string; zona_id: string; creado_por: string; fecha: string; dia_semana: number; direccion: string; lat: number; lon: number;
-  precision_m: number | null; hermanos: number; amigos: number; ninos: number; ofrenda: number;
-  hubo_enfermos: boolean; se_oro_enfermos: boolean; observaciones: string | null; editable: boolean;
+  id: string; zona_id: string; creado_por: string; fecha: string; dia_semana: number; direccion: string; dueno_casa: string | null; lat: number; lon: number;
+  precision_m: number | null; hermanos: number; amigos: number; ninos: number; hermanos_sin_nombre: number; amigos_sin_nombre: number; ofrenda: number;
+  hubo_enfermos: boolean; se_oro_enfermos: boolean; observaciones: string | null; editable: boolean; culto_asistentes: Asistente[];
 };
 
 const aDatos = (c: Culto): DatosCulto => ({
-  zona_id: c.zona_id, fecha: c.fecha, direccion: c.direccion, lat: c.lat, lon: c.lon, precision_m: c.precision_m,
-  hermanos: String(c.hermanos), amigos: String(c.amigos), ninos: String(c.ninos), ofrenda: String(c.ofrenda),
+  zona_id: c.zona_id, fecha: c.fecha, direccion: c.direccion, dueno_casa: c.dueno_casa ?? "", lat: c.lat, lon: c.lon, precision_m: c.precision_m,
+  hermanos_sin_nombre: String(c.hermanos_sin_nombre), amigos_sin_nombre: String(c.amigos_sin_nombre), ninos: String(c.ninos), ofrenda: String(c.ofrenda),
   hubo_enfermos: c.hubo_enfermos, se_oro_enfermos: c.se_oro_enfermos, observaciones: c.observaciones ?? "",
 });
 
@@ -35,7 +36,7 @@ export default function DetalleCulto() {
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
-    const [r, z] = await Promise.all([db.from("cultos").select("*,editable").eq("id", id).maybeSingle(), db.from("zonas").select("*").order("numero")]);
+    const [r, z] = await Promise.all([db.from("cultos").select("*,editable,culto_asistentes(tipo,nombre,telefono)").eq("id", id).maybeSingle(), db.from("zonas").select("*").order("numero")]);
     setC(r.data as Culto | null);
     setZonas((z.data ?? []) as Zona[]);
     setCargado(true);
@@ -53,6 +54,9 @@ export default function DetalleCulto() {
   if (!cargado) return <p className="tenue">Cargando...</p>;
   if (!c) return <p className="aviso">Este culto no existe o no tiene permiso para verlo.</p>;
 
+  const lista = [...c.culto_asistentes].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const conNombre = { hermanos: lista.filter((a) => a.tipo === "hermano").length, amigos: lista.filter((a) => a.tipo === "amigo").length };
+
   async function eliminar() {
     if (!window.confirm("¿Eliminar este culto? Esta acción no se puede deshacer.")) return;
     const { error: fallo } = await crearClienteNavegador().from("cultos").delete().eq("id", id);
@@ -64,15 +68,17 @@ export default function DetalleCulto() {
     return (
       <div className="pila">
         <h1><Pencil size={26} /><span>Corregir culto</span></h1>
-        <FormularioCulto inicial={aDatos(c)} cultoId={c.id} alGuardar={() => { setEditando(false); void cargar(); }} />
+        <FormularioCulto inicial={aDatos(c)} cultoId={c.id} conNombre={conNombre} alGuardar={() => { setEditando(false); void cargar(); }} />
         <button className="boton secundario" onClick={() => setEditando(false)}>Cancelar</button>
       </div>
     );
   }
 
   const filas: [string, string | number][] = [
-    ["Fecha", `${DIAS[c.dia_semana]} ${c.fecha}`], ["Zona", zona?.nombre ?? ""], ["Dirección", c.direccion],
-    ["Hermanos", c.hermanos], ["Amigos", c.amigos], ["Niños", c.ninos], ["Ofrenda", formatoPesos(c.ofrenda)],
+    ["Fecha", `${DIAS[c.dia_semana]} ${c.fecha}`], ["Zona", zona?.nombre ?? ""], ["Dueño de la casa", c.dueno_casa ?? "-"], ["Dirección", c.direccion],
+    ["Hermanos", `${c.hermanos} (${conNombre.hermanos} con nombre, ${c.hermanos_sin_nombre} sin nombre)`],
+    ["Amigos", `${c.amigos} (${conNombre.amigos} con nombre, ${c.amigos_sin_nombre} sin nombre)`],
+    ["Niños", c.ninos], ["Ofrenda", formatoPesos(c.ofrenda)],
     ["Enfermos", c.hubo_enfermos ? (c.se_oro_enfermos ? "Sí, se oró por ellos" : "Sí") : "No"],
     ["Ubicación", `${c.lat.toFixed(6)}, ${c.lon.toFixed(6)}${c.precision_m ? ` (±${c.precision_m} m)` : ""}`],
     ["Observaciones", c.observaciones ?? "-"],
@@ -85,6 +91,18 @@ export default function DetalleCulto() {
       <div className="tarjeta tabla-envoltura">
         <table><tbody>{filas.map(([e, v]) => <tr key={e}><th scope="row">{e}</th><td>{v}</td></tr>)}</tbody></table>
       </div>
+      {lista.length > 0 && (
+        <div className="tarjeta tabla-envoltura">
+          <table>
+            <thead><tr><th>Asistente</th><th>Tipo</th><th>Teléfono</th></tr></thead>
+            <tbody>
+              {lista.map((a, n) => (
+                <tr key={n}><td>{a.nombre}</td><td>{a.tipo === "hermano" ? "Hermano" : "Amigo"}</td><td>{a.telefono ?? "-"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {error && <p className="aviso" role="alert">{error}</p>}
       <div className="fila">
         {c.editable && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}

@@ -3,7 +3,7 @@ import { aFilaCulto, cultoVacio, pesos, validarCulto, type DatosCulto } from "./
 
 const valido = (c: Partial<DatosCulto> = {}): DatosCulto => ({
   ...cultoVacio("z1"), fecha: "2026-11-11", direccion: "Calle 18B # 19-30", lat: 10.46, lon: -73.25, precision_m: 8,
-  hermanos: "12", amigos: "3", ninos: "4", ofrenda: "50.000", ...c,
+  hermanos_sin_nombre: "12", amigos_sin_nombre: "3", ninos: "4", ofrenda: "50.000", ...c,
 });
 
 describe("pesos", () => {
@@ -28,10 +28,10 @@ describe("validarCulto", () => {
     expect(validarCulto(valido({ lat: null, lon: null })).ubicacion).toBeTruthy();
   });
   it("exige dirección y números enteros", () => {
-    const e = validarCulto(valido({ direccion: " ", hermanos: "-1", amigos: "2.5" }));
+    const e = validarCulto(valido({ direccion: " ", hermanos_sin_nombre: "-1", amigos_sin_nombre: "2.5" }));
     expect(e.direccion).toBeTruthy();
-    expect(e.hermanos).toBeTruthy();
-    expect(e.amigos).toBeTruthy();
+    expect(e.hermanos_sin_nombre).toBeTruthy();
+    expect(e.amigos_sin_nombre).toBeTruthy();
   });
   it("no acepta fechas futuras", () => {
     expect(validarCulto(valido({ fecha: "2999-01-01" })).fecha).toBeTruthy();
@@ -41,6 +41,10 @@ describe("validarCulto", () => {
 describe("aFilaCulto", () => {
   it("convierte los textos en números y descarta la oración si no hubo enfermos", () => {
     const f = aFilaCulto(valido({ se_oro_enfermos: true }));
-    expect(f).toMatchObject({ hermanos: 12, amigos: 3, ninos: 4, ofrenda: 50000, se_oro_enfermos: false, observaciones: null });
+    expect(f).toMatchObject({ hermanos_sin_nombre: 12, amigos_sin_nombre: 3, ninos: 4, ofrenda: 50000, se_oro_enfermos: false, observaciones: null, dueno_casa: null });
+    expect(f).not.toHaveProperty("id");
+  });
+  it("lleva el id al corregir y el dueño sin espacios de más", () => {
+    expect(aFilaCulto(valido({ dueno_casa: "  Hna. Rosa Pérez " }), "c1")).toMatchObject({ id: "c1", dueno_casa: "Hna. Rosa Pérez" });
   });
 });

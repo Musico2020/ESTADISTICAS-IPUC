@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Crosshair, Users, Baby, Coins, HeartPulse, Layers, Save, AlertCircle, CheckCircle2, Home } from "lucide-react";
+import { Crosshair, Users, Baby, Coins, HeartPulse, Layers, Save, AlertCircle, CheckCircle2, Home, User } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { TEXTO_FUENTE, useCasa } from "@/lib/mapa/casa";
@@ -12,11 +12,11 @@ import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import type { Sector, Zona } from "@/lib/tipos";
 
-type Props = { inicial?: DatosCulto; cultoId?: string; alGuardar: (id: string) => void };
-type Conteo = "hermanos" | "amigos" | "ninos";
+type Props = { inicial?: DatosCulto; cultoId?: string; conNombre?: { hermanos: number; amigos: number }; alGuardar: (id: string) => void };
+type Conteo = "hermanos_sin_nombre" | "amigos_sin_nombre" | "ninos";
 const entero = (t: string) => (/^\d+$/.test(t) ? +t : 0);
 
-export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) {
+export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar }: Props) {
   const perfil = usePerfil();
   const puedeElegir = eligeZona(perfil);
   const [d, setD] = useState<DatosCulto>(() => inicial ?? cultoVacio(perfil.zona_id ?? ""));
@@ -70,13 +70,14 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
     if (Object.keys(encontrados).length) return;
     setEnviando(true);
     const db = crearClienteNavegador();
-    const fila = aFilaCulto(d);
-    const r = cultoId
-      ? await db.from("cultos").update(fila).eq("id", cultoId).select("id").single()
-      : await db.from("cultos").insert(fila).select("id").single();
+    // Al corregir no se manda la lista (null): los nombres se quedan como están y la base suma los totales.
+    const r = await db.rpc("guardar_culto", { p_culto: aFilaCulto(d, cultoId), p_asistentes: cultoId ? null : [] });
     setEnviando(false);
-    if (r.error || !r.data) { setAviso("No se pudo guardar. Revise su conexión e intente de nuevo; lo escrito no se ha perdido."); return; }
-    alGuardar(r.data.id);
+    if (r.error || !r.data) {
+      setAviso(r.error?.code === "42501" ? "No tiene permiso para corregir este registro." : "No se pudo guardar. Revise su conexión e intente de nuevo; lo escrito no se ha perdido.");
+      return;
+    }
+    alGuardar(r.data as string);
   }
 
   const numero = (c: Conteo, etiqueta: string, icono: ReactNode) => (
@@ -86,7 +87,9 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
       {errores[c] && <span className="error" role="alert">{errores[c]}</span>}
     </div>
   );
-  const total = entero(d.hermanos) + entero(d.amigos) + entero(d.ninos);
+  const hermanos = entero(d.hermanos_sin_nombre) + (conNombre?.hermanos ?? 0);
+  const amigos = entero(d.amigos_sin_nombre) + (conNombre?.amigos ?? 0);
+  const total = hermanos + amigos + entero(d.ninos);
   const nombreZona = zonas.find((z) => z.id === d.zona_id)?.nombre;
   const hayErrores = Object.values(errores).some(Boolean);
 
@@ -110,6 +113,9 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
               <div className="campo"><span><Layers size={16} /> Zona</span><b>{nombreZona ?? "..."}</b></div>
             )}
           </div>
+          <Campo etiqueta="Dueño de la casa (opcional)" icono={<User size={16} />}>
+            <input name="dueno_casa" placeholder="Ej: Hna. Rosa Pérez" value={d.dueno_casa} onChange={(e) => poner("dueno_casa", e.target.value)} />
+          </Campo>
           <CampoDireccion etiqueta="Dirección de la casa" ayuda="Ej: Calle 18B # 19-30" valor={d.direccion} error={errores.direccion}
             alCambiar={(v) => poner("direccion", v)} alUbicar={(lat, lon) => ubicar(lat, lon, null)} />
           <div className="ubicacion">
@@ -132,9 +138,14 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
 
         <section className="tarjeta pila">
           <Paso numero={2} titulo="Asistencia y ofrenda" detalle="Toque − y + para contar" />
+          {conNombre && (conNombre.hermanos > 0 || conNombre.amigos > 0) && (
+            <p className="tenue" style={{ fontSize: "0.85rem" }}>
+              Con nombre en la lista: {conNombre.hermanos} hermanos y {conNombre.amigos} amigos. Los nombres se corrigen desde la app.
+            </p>
+          )}
           <div className="rejilla-campos rejilla-4">
-            {numero("hermanos", "Hermanos", <Users size={16} />)}
-            {numero("amigos", "Amigos", <Users size={16} />)}
+            {numero("hermanos_sin_nombre", conNombre ? "Hermanos sin nombre" : "Hermanos", <Users size={16} />)}
+            {numero("amigos_sin_nombre", conNombre ? "Amigos sin nombre" : "Amigos", <Users size={16} />)}
             {numero("ninos", "Niños", <Baby size={16} />)}
             <Campo etiqueta="Ofrenda (pesos)" error={errores.ofrenda} icono={<Coins size={16} />}>
               <input name="ofrenda" inputMode="numeric" placeholder="Ej: 50.000" value={d.ofrenda} onChange={(e) => poner("ofrenda", e.target.value)} />
@@ -167,8 +178,8 @@ export default function FormularioCulto({ inicial, cultoId, alGuardar }: Props) 
         <p className="resumen-titulo">Resumen del culto</p>
         <p className="resumen-total">{total} {total === 1 ? "persona" : "personas"}</p>
         <dl>
-          <div><dt>Hermanos</dt><dd>{entero(d.hermanos)}</dd></div>
-          <div><dt>Amigos</dt><dd>{entero(d.amigos)}</dd></div>
+          <div><dt>Hermanos</dt><dd>{hermanos}</dd></div>
+          <div><dt>Amigos</dt><dd>{amigos}</dd></div>
           <div><dt>Niños</dt><dd>{entero(d.ninos)}</dd></div>
           <div><dt>Zona</dt><dd>{nombreZona ?? "-"}</dd></div>
           <div><dt>Ubicación</dt><dd>{marcador ? "Lista" : "Falta"}</dd></div>
