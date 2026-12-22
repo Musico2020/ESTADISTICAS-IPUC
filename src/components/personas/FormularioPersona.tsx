@@ -110,7 +110,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
       </Plegable>
 
       <Plegable titulo="Seguimiento" resumen={d.entrego_vida ? "Se entregó a Cristo" : ETIQUETA_ESTADO[d.estado_seguimiento]}
-        abierto={!!inicial && !!(inicial.entrego_vida || inicial.notas)}>
+        abierto={!!inicial && !!(inicial.entrego_vida || inicial.notas || inicial.estado_seguimiento !== "nuevo")}>
         <div className="rejilla-campos">
           {sino("entrego_vida", "¿Se entregó a Cristo?")}
           <Campo etiqueta="Estado del seguimiento">

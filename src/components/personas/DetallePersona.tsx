@@ -86,9 +86,9 @@ export default function DetallePersona() {
   if (editando) {
     return (
       <div className="pila">
-        <h1><Pencil size={26} /><span>Corregir ficha</span></h1>
+        <div className="cabecera"><h1><Pencil size={26} /><span>Corregir ficha</span></h1>
+          <button className="boton fantasma" onClick={() => setEditando(false)}>Cancelar</button></div>
         <FormularioPersona inicial={aDatos(p)} personaId={p.id} alGuardar={() => { setEditando(false); void cargar(); }} />
-        <button className="boton secundario" onClick={() => setEditando(false)}>Cancelar</button>
       </div>
     );
   }

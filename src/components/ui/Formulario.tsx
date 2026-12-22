@@ -4,14 +4,16 @@ import { AlertCircle, ChevronDown, Layers } from "lucide-react";
 import { Campo, Falta } from "@/components/ui/Controles";
 import type { Zona } from "@/lib/tipos";
 
-/** Al fallar la revisión, abre lo plegado que tenga el primer error, baja hasta él y pone el cursor en su campo. */
+/** Al fallar la revisión, abre todo lo plegado que tenga errores, baja hasta el primero y pone el cursor en su campo. */
 export function usePrimerError() {
   const formulario = useRef<HTMLFormElement>(null);
   const [intento, setIntento] = useState(0);
   useEffect(() => {
-    const falta = intento ? formulario.current?.querySelector<HTMLElement>("[data-falta]") : null;
+    const faltas = [...((intento && formulario.current?.querySelectorAll<HTMLElement>("[data-falta]")) || [])];
+    const falta = faltas[0];
     if (!falta) return;
-    for (let d = falta.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+    // Primero se abren todas: al crecer la página cambia el sitio del primer error.
+    for (const f of faltas) for (let d = f.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     falta.scrollIntoView({ block: "center" });
     // [data-foco] marca el control de una parte sin campo propio (la ubicación: el mapa trae sus propios input ocultos).
     const campo = falta.closest(".campo");
