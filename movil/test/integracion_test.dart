@@ -3,6 +3,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:evangelismo_ipuc/datos/reglas.dart';
+import 'package:evangelismo_ipuc/datos/registros.dart';
 import 'package:evangelismo_ipuc/datos/repositorio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -106,5 +108,57 @@ void main() {
     final suyos = await ajeno.cultos('2000-01-01', '2100-12-31');
     expect(suyos.where((c) => (c['direccion'] as String).startsWith(marca)), isEmpty);
     await Future.wait([coordinador.salir(), lider.salir(), ajeno.salir()]);
+  }, skip: sinDatos, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('culto con asistentes: se guarda, se lee en Registros con editable y se corrige; otra zona no lo ve', () async {
+    final hoy = DateTime.now().toIso8601String().substring(0, 10);
+    final lider = nuevo();
+    await lider.ingresar(env['IPUC_LIDER']!, env['IPUC_LIDER_CLAVE']!);
+    final zona = (await lider.perfil())!.zonaId!;
+    final culto = {
+      'zona_id': zona, 'fecha': hoy, 'direccion': '$marca asistentes', 'dueno_casa': 'Hna. Rosa', 'lat': 10.4625, 'lon': -73.2585,
+      'hermanos_sin_nombre': 2, 'amigos_sin_nombre': 0, 'ninos': 1, 'ofrenda': 10000,
+    };
+    final id = await lider.guardarCulto(culto, [
+      Asistente('hermano', '$marca Pedro').aFila(),
+      Asistente('amigo', '$marca Ana', telefono: '3001234567').aFila(),
+    ]);
+
+    final filas = await lider.registros(configDe(SeccionRegistro.cultos), desde: hoy, hasta: hoy);
+    final fila = filas.firstWhere((f) => f['id'] == id);
+    expect(fila['editable'], isTrue);
+    expect([fila['hermanos'], fila['amigos'], fila['dueno_casa']], [3, 1, 'Hna. Rosa']);
+
+    final detalle = (await lider.registro(SeccionRegistro.cultos, id))!;
+    expect((detalle['culto_asistentes'] as List).map((a) => a['telefono']), containsAll([null, '3001234567']));
+
+    await lider.guardarCulto({...culto, 'id': id, 'hermanos_sin_nombre': 0}, [Asistente('hermano', '$marca Pedro').aFila()]);
+    final corregido = (await lider.registro(SeccionRegistro.cultos, id))!;
+    expect([corregido['hermanos'], corregido['amigos']], [1, 0]);
+
+    final ajeno = nuevo();
+    await ajeno.ingresar(env['IPUC_AJENO']!, env['IPUC_AJENO_CLAVE']!);
+    expect(await ajeno.registro(SeccionRegistro.cultos, id), isNull);
+    await expectLater(ajeno.guardarCulto({...culto, 'id': id}, const []), throwsA(isA<SinPermiso>()));
+    await Future.wait([lider.salir(), ajeno.salir()]);
+  }, skip: sinDatos, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('el coordinador corrige la ficha de un amigo; otra zona no puede', () async {
+    final lider = nuevo();
+    await lider.ingresar(env['IPUC_LIDER']!, env['IPUC_LIDER_CLAVE']!);
+    final zona = (await lider.perfil())!.zonaId!;
+    final id = await lider.guardarPersona({'tipo': 'amigo', 'zona_id': zona, 'nombre': '$marca amigo'});
+
+    final coordinador = nuevo();
+    await coordinador.ingresar(env['IPUC_COORDINADOR']!, env['IPUC_COORDINADOR_CLAVE']!);
+    final filas = await coordinador.registros(configDe(SeccionRegistro.amigos));
+    expect(filas.firstWhere((f) => f['id'] == id)['editable'], isTrue);
+    await coordinador.corregirPersona(id, {'nombre': '$marca amigo corregido'});
+    expect((await lider.registro(SeccionRegistro.amigos, id))!['nombre'], '$marca amigo corregido');
+
+    final ajeno = nuevo();
+    await ajeno.ingresar(env['IPUC_AJENO']!, env['IPUC_AJENO_CLAVE']!);
+    await expectLater(ajeno.corregirPersona(id, {'nombre': '$marca intruso'}), throwsA(isA<SinPermiso>()));
+    await Future.wait([lider.salir(), coordinador.salir(), ajeno.salir()]);
   }, skip: sinDatos, timeout: const Timeout(Duration(minutes: 2)));
 }
