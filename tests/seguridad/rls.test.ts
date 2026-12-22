@@ -411,3 +411,119 @@ describe("casas detectadas y ficha del niño", () => {
     await srv.from("hogares").delete().eq("familia", "FAMILIA-NINO");
   });
 });
+
+describe("registros en la app: editable, asistentes y arreglos", () => {
+  const culto = (zona_id: string, c: Record<string, unknown> = {}) => ({
+    zona_id, fecha: "2099-02-10", direccion: "CASA-ASISTENTES", lat: 10.46, lon: -73.25,
+    hermanos_sin_nombre: 2, amigos_sin_nombre: 1, ninos: 1, ofrenda: 0, ...c,
+  });
+  const asistentes = [
+    { tipo: "hermano", nombre: "HERMANO-SECRETO" },
+    { tipo: "amigo", nombre: "AMIGO-ASISTENTE", telefono: "300 123 4567" },
+  ];
+  type U = { c: SupabaseClient; id: string };
+  let lider: U, otroLider: U, coordZona: U, coordSector: U, ajeno: U, cultoId: string;
+
+  beforeAll(async () => {
+    lider = await usuario("lider_zona", z1);
+    otroLider = await usuario("lider_zona", z1);
+    coordZona = await usuario("coordinador_zona", z1);
+    coordSector = await usuario("coordinador_sector", null, s1);
+    ajeno = await usuario("lider_zona", zVecina);
+    const r = await lider.c.rpc("guardar_culto", { p_culto: culto(z1), p_asistentes: asistentes });
+    if (r.error) throw r.error;
+    cultoId = r.data;
+  });
+  afterAll(async () => {
+    await srv.from("cultos").delete().eq("fecha", "2099-02-10");
+    await srv.from("hogares").delete().like("familia", "FAMILIA-REG-%");
+    await srv.from("personas").delete().like("nombre", "AMIGO-REG-%");
+  });
+
+  it("guardar_culto suma los nombres y los sin nombre, y guarda el autor", async () => {
+    const { data } = await srv.from("cultos").select("hermanos,amigos,hermanos_sin_nombre,amigos_sin_nombre,creado_por").eq("id", cultoId).single();
+    expect(data).toEqual({ hermanos: 3, amigos: 2, hermanos_sin_nombre: 2, amigos_sin_nombre: 1, creado_por: lider.id });
+  });
+  it("editable: el autor sí, otro líder de la zona no, las coordinaciones sí y otra zona no ve la fila", async () => {
+    const leer = async (u: U) => (await u.c.from("cultos").select("id,editable").eq("id", cultoId)).data;
+    expect(await leer(lider)).toEqual([{ id: cultoId, editable: true }]);
+    expect(await leer(otroLider)).toEqual([{ id: cultoId, editable: false }]);
+    expect(await leer(coordZona)).toEqual([{ id: cultoId, editable: true }]);
+    expect(await leer(coordSector)).toEqual([{ id: cultoId, editable: true }]);
+    expect(await leer(ajeno)).toEqual([]);
+  });
+  it("editable también existe en reportes, hogares y personas", async () => {
+    expect((await c1.from("reportes").select("editable").eq("id", reporteZ1).single()).data).toEqual({ editable: true });
+    for (const t of ["hogares", "personas"]) expect((await lider.c.from(t).select("id,editable").limit(1)).error).toBeNull();
+  });
+  it("otra zona no lee nombres ni teléfonos de los asistentes", async () => {
+    expect((await ajeno.c.from("culto_asistentes").select("nombre").eq("culto_id", cultoId)).data).toEqual([]);
+    expect((await lider.c.from("culto_asistentes").select("nombre").eq("culto_id", cultoId)).data).toHaveLength(2);
+  });
+  it("otro líder de la zona no cambia los asistentes ni corrige con guardar_culto", async () => {
+    await otroLider.c.from("culto_asistentes").delete().eq("culto_id", cultoId);
+    const ins = await otroLider.c.from("culto_asistentes").insert({ culto_id: cultoId, tipo: "hermano", nombre: "INTRUSO" });
+    expect(ins.error).not.toBeNull();
+    expect((await srv.from("culto_asistentes").select("id").eq("culto_id", cultoId)).data).toHaveLength(2);
+    const r = await otroLider.c.rpc("guardar_culto", { p_culto: { ...culto(z1), id: cultoId }, p_asistentes: [] });
+    expect(r.error?.code).toBe("42501");
+  });
+  it("un hermano con teléfono y un teléfono inválido se rechazan", async () => {
+    const a = await lider.c.from("culto_asistentes").insert({ culto_id: cultoId, tipo: "hermano", nombre: "H", telefono: "3001234567" });
+    expect(a.error).not.toBeNull();
+    const b = await lider.c.from("culto_asistentes").insert({ culto_id: cultoId, tipo: "amigo", nombre: "A", telefono: "12" });
+    expect(b.error).not.toBeNull();
+  });
+  it("corregir sin lista (la web) conserva los nombres y el total cuadra", async () => {
+    const r = await lider.c.rpc("guardar_culto", {
+      p_culto: { ...culto(z1, { hermanos_sin_nombre: 5, dueno_casa: "DUENO-SECRETO" }), id: cultoId }, p_asistentes: null,
+    });
+    expect(r.error).toBeNull();
+    const { data } = await srv.from("cultos").select("hermanos,amigos,dueno_casa").eq("id", cultoId).single();
+    expect(data).toEqual({ hermanos: 6, amigos: 2, dueno_casa: "DUENO-SECRETO" });
+    expect((await srv.from("culto_asistentes").select("id").eq("culto_id", cultoId)).data).toHaveLength(2);
+  });
+  it("un insert sin contadores sin nombre (APK anterior) los toma de los totales", async () => {
+    const r = await lider.c.from("cultos").insert({ zona_id: z1, fecha: "2099-02-10", direccion: "CASA-APK-VIEJA", lat: 10.46, lon: -73.25, hermanos: 4, amigos: 2, ninos: 0 })
+      .select("hermanos_sin_nombre,amigos_sin_nombre").single();
+    expect(r.error).toBeNull();
+    expect(r.data).toEqual({ hermanos_sin_nombre: 4, amigos_sin_nombre: 2 });
+  });
+  it("los cultos anteriores quedaron con los sin nombre iguales a los totales", async () => {
+    const { data } = await srv.from("cultos").select("hermanos,amigos,hermanos_sin_nombre,amigos_sin_nombre,culto_asistentes(id)").lt("fecha", "2099-01-01").limit(1000);
+    const sinLista = (data ?? []).filter((c) => c.culto_asistentes.length === 0);
+    expect(sinLista.every((c) => c.hermanos === c.hermanos_sin_nombre && c.amigos === c.amigos_sin_nombre)).toBe(true);
+  });
+  it("el autor del hogar corrige un integrante que agregó su coordinador", async () => {
+    const h = await lider.c.rpc("guardar_hogar", {
+      p_hogar: { zona_id: z1, familia: "FAMILIA-REG-1", direccion: "Calle 2", autorizacion_menores: true }, p_integrantes: [{ nombre: "PADRE", edad: 40 }],
+    });
+    expect(h.error).toBeNull();
+    const agregado = await coordZona.c.from("personas").insert({ tipo: "integrante", hogar_id: h.data, zona_id: z1, nombre: "TIO", edad: 50 }).select("id").single();
+    expect(agregado.error).toBeNull();
+    const cambio = await lider.c.from("personas").update({ nombre: "TIO CORREGIDO" }).eq("id", agregado.data!.id).select("id,editable");
+    expect(cambio.data).toEqual([{ id: agregado.data!.id, editable: true }]);
+  });
+  it("se quita un menor y la autorización en el mismo guardar_hogar", async () => {
+    const h = await lider.c.rpc("guardar_hogar", {
+      p_hogar: { zona_id: z1, familia: "FAMILIA-REG-2", direccion: "Calle 3", autorizacion_menores: true },
+      p_integrantes: [{ nombre: "MAMA", edad: 30 }, { nombre: "BEBE", edad: 2 }],
+    });
+    expect(h.error).toBeNull();
+    const { data: ints } = await srv.from("personas").select("id,nombre").eq("hogar_id", h.data);
+    const mama = ints!.find((i) => i.nombre === "MAMA")!;
+    const r = await lider.c.rpc("guardar_hogar", {
+      p_hogar: { id: h.data, zona_id: z1, familia: "FAMILIA-REG-2", direccion: "Calle 3", autorizacion_menores: false },
+      p_integrantes: [{ id: mama.id, nombre: "MAMA", edad: 30 }],
+    });
+    expect(r.error).toBeNull();
+    expect((await srv.from("personas").select("nombre").eq("hogar_id", h.data)).data).toEqual([{ nombre: "MAMA" }]);
+  });
+  it("las visitas siguen al amigo cuando cambia de zona", async () => {
+    const p = await admin.from("personas").insert({ tipo: "amigo", zona_id: z1, nombre: "AMIGO-REG-1" }).select("id").single();
+    expect(p.error).toBeNull();
+    expect((await admin.from("visitas").insert({ persona_id: p.data!.id, zona_id: z1, fecha: "2099-02-10" })).error).toBeNull();
+    expect((await admin.from("personas").update({ zona_id: zVecina }).eq("id", p.data!.id)).error).toBeNull();
+    expect((await srv.from("visitas").select("zona_id").eq("persona_id", p.data!.id)).data).toEqual([{ zona_id: zVecina }]);
+  });
+});
