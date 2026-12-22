@@ -83,6 +83,23 @@ class Repositorio {
     return db.from(c.tabla).select(c.detalle).eq('id', id).maybeSingle();
   }
 
+  /// Filas de una sección con su campo editable. Supabase entrega hasta 1000 por consulta:
+  /// se piden por lotes hasta completar el período.
+  Future<List<Fila>> registros(ConfigSeccion c, {String? desde, String? hasta, String? zona}) async {
+    const lote = 1000;
+    final filas = <Fila>[];
+    for (var a = 0;; a += lote) {
+      var q = db.from(c.tabla).select(c.select);
+      if (c.tipo != null) q = q.eq('tipo', c.tipo!);
+      if (zona != null) q = q.eq('zona_id', zona);
+      if (desde != null) q = q.gte(c.campoFecha, c.porCreado ? inicioColombia(desde) : desde);
+      if (hasta != null) q = c.porCreado ? q.lt(c.campoFecha, finColombia(hasta)) : q.lte(c.campoFecha, hasta);
+      final parte = await q.order(c.campoFecha, ascending: false).order('id').range(a, a + lote - 1);
+      filas.addAll(parte);
+      if (parte.length < lote) return filas;
+    }
+  }
+
   Future<String> guardarCulto(Map<String, dynamic> fila) async =>
       (await db.from('cultos').insert(fila).select('id').single())['id'] as String;
 
