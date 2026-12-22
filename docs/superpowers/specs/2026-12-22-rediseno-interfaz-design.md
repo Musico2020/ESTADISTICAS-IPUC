@@ -62,7 +62,7 @@ En celular miden al menos 48 puntos de alto; en el computador, 42.
 
 Vale para culto, hogar BIS, amigo y jornada, en la web y en la app.
 
-- **Una línea de contexto** arriba: «Hoy, martes 22 de diciembre · Zona 3» con **Cambiar**. La fecha es la de Colombia, no la UTC. Hogar y amigo no guardan fecha, así que en ellos la línea muestra solo la zona. Si la persona no tiene zona fija, los campos salen abiertos.
+- **Una línea de contexto** arriba: «Hoy, martes 22 de diciembre, Zona 3» con **Cambiar**. La fecha es la de Colombia, no la UTC. Hogar y amigo no guardan fecha, así que en ellos la línea muestra solo la zona. Si la persona no tiene zona fija, los campos salen abiertos.
 - **Casas recientes** (solo culto nuevo): hasta 8 casas donde ya hubo culto en la zona elegida, la más reciente primero y sin repetir dirección. Tocar una llena dirección, dueño y punto del mapa. Lee los cultos que la persona ya puede ver; no cambia la base de datos.
 - **Contadores grandes** con − y +; el número también se puede escribir.
 - **Lo opcional va plegado** con su nombre y un resumen («Nombres de asistentes: 4»). Se abre solo si ya tiene datos o si tiene un error.
