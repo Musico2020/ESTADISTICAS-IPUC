@@ -5,7 +5,8 @@ App de Android para los líderes y coordinadores. Usa la misma base de datos de 
 ## Qué hace
 
 - Ingreso con usuario y contraseña, los mismos del sitio web.
-- **Culto en casa:** ubicación con el GPS del celular, asistencia con contadores, ofrenda y enfermos.
+- **Culto en casa:** ubicación con el GPS o escribiendo la dirección, que se dibuja sola en el mapa; dueño de la casa; hermanos y amigos con nombre (con teléfono opcional para los amigos) más los contados sin nombre; niños, ofrenda y enfermos. La app sugiere nombres ya usados en la zona.
+- **Registros:** lo que ya se cargó, por sección (cultos, BIS, amigos y evangelismo), en tablas que se ordenan tocando el encabezado, con buscador, período, zona y una fila de totales. Tocar una fila abre el detalle. Si la base de datos lo permite (✎), se puede corregir con el mismo formulario. Eliminar sigue siendo solo del administrador en la web.
 - **BIS:** el hogar visitado con cada integrante de la familia. Si hay menores, se exige la autorización del adulto responsable.
 - **Amigo:** entregas, enfermos y peticiones de oración.
 - **Evangelismo:** jornada por manzanas, tocándolas en el mapa.
@@ -34,7 +35,7 @@ Android solo instala una actualización si está firmada con la misma llave que 
 
 ```
 cd movil
-flutter test test/reglas_test.dart test/ingreso_test.dart
+flutter test test/reglas_test.dart test/registros_test.dart test/tabla_test.dart test/ingreso_test.dart
 ```
 
 Las pruebas de integración contra Supabase crean y borran cuentas temporales. Se ejecutan desde la raíz:
