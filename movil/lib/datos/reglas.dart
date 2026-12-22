@@ -83,7 +83,8 @@ const dias = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado
 
 Map<String, String> validarCulto({
   required String? zonaId, required String fecha, required String direccion, required LatLng? ubicacion,
-  required String hermanos, required String amigos, required String ninos, required String ofrenda,
+  required String hermanosSinNombre, required String amigosSinNombre, required String ninos, required String ofrenda,
+  List<Asistente> asistentes = const [],
 }) {
   final e = <String, String>{};
   if (zonaId == null || zonaId.isEmpty) e['zona'] = 'Elija la zona';
@@ -94,11 +95,67 @@ Map<String, String> validarCulto({
   }
   if (direccion.trim().isEmpty) e['direccion'] = 'Escriba la dirección de la casa';
   if (ubicacion == null) e['ubicacion'] = 'Toque «Usar mi ubicación» o marque la casa en el mapa';
-  if (!esEntero(hermanos)) e['hermanos'] = 'Escriba un número entero';
-  if (!esEntero(amigos)) e['amigos'] = 'Escriba un número entero';
+  if (!esEntero(hermanosSinNombre)) e['hermanos'] = 'Escriba un número entero';
+  if (!esEntero(amigosSinNombre)) e['amigos'] = 'Escriba un número entero';
   if (!esEntero(ninos)) e['ninos'] = 'Escriba un número entero';
   if (pesos(ofrenda) == null) e['ofrenda'] = 'Escriba solo el valor en pesos, por ejemplo 50000';
+  // Los errores de cada asistente usan la clave a<n>.telefono, con n su posición en la lista.
+  for (var n = 0; n < asistentes.length; n++) {
+    final a = asistentes[n];
+    if (a.tipo == 'amigo' && a.telefono.trim().isNotEmpty && !telefonoValido(a.telefono)) e['a$n.telefono'] = 'Escriba un teléfono de 7 a 10 dígitos';
+  }
   return e;
+}
+
+/// Un hermano o un amigo con nombre en un culto. Solo los amigos llevan teléfono (opcional).
+class Asistente {
+  Asistente(this.tipo, this.nombre, {this.telefono = ''});
+  final String tipo;
+  final String nombre;
+  String telefono;
+
+  Map<String, dynamic> aFila() => {
+        'tipo': tipo,
+        'nombre': nombre.trim(),
+        'telefono': tipo == 'amigo' && telefono.trim().isNotEmpty ? telefono.trim() : null,
+      };
+}
+
+/// Agrega el nombre si no está ya entre los del mismo tipo (sin tildes ni mayúsculas). Devuelve si lo agregó.
+bool agregarAsistente(List<Asistente> lista, Asistente nuevo) {
+  final n = normalizar(nuevo.nombre.trim());
+  if (n.isEmpty || lista.any((a) => a.tipo == nuevo.tipo && normalizar(a.nombre.trim()) == n)) return false;
+  lista.add(Asistente(nuevo.tipo, nuevo.nombre.trim(), telefono: nuevo.telefono));
+  return true;
+}
+
+/// Hermanos y amigos del culto: los de la lista más los contados sin nombre.
+({int hermanos, int amigos}) totalesCulto(List<Asistente> lista, String hermanosSinNombre, String amigosSinNombre) => (
+      hermanos: lista.where((a) => a.tipo == 'hermano').length + (int.tryParse(hermanosSinNombre.trim()) ?? 0),
+      amigos: lista.where((a) => a.tipo == 'amigo').length + (int.tryParse(amigosSinNombre.trim()) ?? 0),
+    );
+
+/// Un nombre ya usado en la zona (asistente de un culto anterior o ficha de amigo).
+class Sugerencia {
+  const Sugerencia(this.nombre, {this.telefono});
+  final String nombre;
+  final String? telefono;
+}
+
+/// Hasta 8 nombres que contienen lo escrito, sin tildes ni mayúsculas, sin repetir y sin los que ya están en la lista.
+List<Sugerencia> sugerir(List<Sugerencia> conocidos, String texto, {Iterable<String> excluir = const []}) {
+  final t = normalizar(texto.trim());
+  if (t.isEmpty) return const [];
+  final fuera = {for (final e in excluir) normalizar(e.trim())};
+  final vistos = <String>{};
+  final r = <Sugerencia>[];
+  for (final s in conocidos) {
+    final n = normalizar(s.nombre.trim());
+    if (!n.contains(t) || fuera.contains(n) || !vistos.add(n)) continue;
+    r.add(s);
+    if (r.length == 8) break;
+  }
+  return r;
 }
 
 /// Ficha de un amigo. Los integrantes de los hogares de BIS se validan con validarHogar.

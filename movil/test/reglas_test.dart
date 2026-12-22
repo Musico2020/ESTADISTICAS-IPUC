@@ -70,15 +70,59 @@ void main() {
   });
 
   group('validarCulto', () {
-    Map<String, String> culto({LatLng? u = const LatLng(1, 1), String hermanos = '12', String fecha = '2026-01-10'}) => validarCulto(
-          zonaId: 'z1', fecha: fecha, direccion: 'Calle 1', ubicacion: u, hermanos: hermanos, amigos: '3', ninos: '0', ofrenda: '50.000');
+    Map<String, String> culto({LatLng? u = const LatLng(1, 1), String hermanos = '12', String fecha = '2026-01-10', List<Asistente> asistentes = const []}) =>
+        validarCulto(zonaId: 'z1', fecha: fecha, direccion: 'Calle 1', ubicacion: u, hermanosSinNombre: hermanos, amigosSinNombre: '3',
+            ninos: '0', ofrenda: '50.000', asistentes: asistentes);
     test('acepta un culto completo', () => expect(culto(), isEmpty));
     test('exige ubicación, enteros y fecha no futura', () {
       expect(culto(u: null).keys, contains('ubicacion'));
       expect(culto(hermanos: '2.5').keys, contains('hermanos'));
       expect(culto(fecha: '2999-01-01').keys, contains('fecha'));
     });
+    test('un teléfono mal escrito se marca antes de guardar', () {
+      final e = culto(asistentes: [Asistente('amigo', 'Ana', telefono: '12'), Asistente('amigo', 'Luis'), Asistente('hermano', 'Pedro')]);
+      expect(e['a0.telefono'], 'Escriba un teléfono de 7 a 10 dígitos');
+      expect(e.keys.where((k) => k.startsWith('a')), ['a0.telefono']);
+    });
   });
+
+  group('asistentes del culto', () {
+    test('no agrega un nombre repetido del mismo tipo, aunque cambien tildes o mayúsculas', () {
+      final l = <Asistente>[];
+      expect(agregarAsistente(l, Asistente('hermano', 'José Pérez')), isTrue);
+      expect(agregarAsistente(l, Asistente('hermano', '  jose perez ')), isFalse);
+      expect(agregarAsistente(l, Asistente('amigo', 'José Pérez')), isTrue);
+      expect(agregarAsistente(l, Asistente('amigo', '   ')), isFalse);
+      expect(l.map((a) => '${a.tipo}:${a.nombre}'), ['hermano:José Pérez', 'amigo:José Pérez']);
+    });
+    test('los totales suman la lista y los sin nombre', () {
+      final l = [Asistente('hermano', 'A'), Asistente('hermano', 'B'), Asistente('amigo', 'C')];
+      expect(totalesCulto(l, '3', '0'), (hermanos: 5, amigos: 1));
+      expect(totalesCulto(const [], '', 'x'), (hermanos: 0, amigos: 0));
+    });
+    test('solo los amigos llevan teléfono', () {
+      expect(Asistente('hermano', 'A', telefono: '3001234567').aFila()['telefono'], isNull);
+      expect(Asistente('amigo', ' Ana ', telefono: ' 300 123 4567 ').aFila(), {'tipo': 'amigo', 'nombre': 'Ana', 'telefono': '300 123 4567'});
+    });
+  });
+
+  group('sugerencias de nombres', () {
+    final conocidos = [
+      const Sugerencia('María Gómez', telefono: '3001112233'), const Sugerencia('maria gomez'), const Sugerencia('Mario Ruiz'),
+      for (var n = 0; n < 12; n++) Sugerencia('Marta $n'),
+    ];
+    test('busca sin tildes, no repite el mismo nombre y no pasa de 8', () {
+      final r = sugerir(conocidos, 'MARI');
+      expect(r.map((s) => s.nombre), ['María Gómez', 'Mario Ruiz']);
+      expect(r.first.telefono, '3001112233');
+      expect(sugerir(conocidos, 'mar'), hasLength(8));
+    });
+    test('no sugiere los que ya están en la lista ni con el campo vacío', () {
+      expect(sugerir(conocidos, 'mari', excluir: ['Maria Gomez']).map((s) => s.nombre), ['Mario Ruiz']);
+      expect(sugerir(conocidos, '  '), isEmpty);
+    });
+  });
+
 
   group('validarPersona', () {
     test('un amigo solo exige nombre y zona', () {

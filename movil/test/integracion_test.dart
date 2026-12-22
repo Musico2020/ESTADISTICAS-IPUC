@@ -26,9 +26,9 @@ void main() {
     final centro = manzanas.first.area.first.first.first;
     final idCulto = await lider.guardarCulto({
       'zona_id': perfil.zonaId, 'fecha': DateTime.now().toIso8601String().substring(0, 10), 'direccion': '$marca casa',
-      'lat': centro.latitude, 'lon': centro.longitude, 'hermanos': 9, 'amigos': 2, 'ninos': 1, 'ofrenda': 25000,
+      'lat': centro.latitude, 'lon': centro.longitude, 'hermanos_sin_nombre': 9, 'amigos_sin_nombre': 2, 'ninos': 1, 'ofrenda': 25000,
       'hubo_enfermos': false, 'se_oro_enfermos': false,
-    });
+    }, const []);
     expect(idCulto, isNotEmpty);
 
     final idHogar = await lider.guardarHogar({
@@ -76,8 +76,9 @@ void main() {
     final lider = nuevo();
     await lider.ingresar(env['IPUC_LIDER']!, env['IPUC_LIDER_CLAVE']!);
     await expectLater(
-      lider.guardarCulto({'zona_id': env['IPUC_OTRA_ZONA'], 'fecha': '2026-01-01', 'direccion': '$marca ajena', 'lat': 10.46, 'lon': -73.25, 'hermanos': 1, 'amigos': 0, 'ninos': 0}),
-      throwsA(isA<PostgrestException>()),
+      lider.guardarCulto({'zona_id': env['IPUC_OTRA_ZONA'], 'fecha': '2026-01-01', 'direccion': '$marca ajena', 'lat': 10.46, 'lon': -73.25,
+        'hermanos_sin_nombre': 1, 'amigos_sin_nombre': 0, 'ninos': 0}, const []),
+      throwsA(isA<SinPermiso>()),
     );
     await lider.salir();
   }, skip: sinDatos);
@@ -95,7 +96,7 @@ void main() {
     await lider.ingresar(env['IPUC_LIDER']!, env['IPUC_LIDER_CLAVE']!);
     final zona = (await lider.perfil())!.zonaId;
     await lider.guardarCulto({'zona_id': zona, 'fecha': DateTime.now().toIso8601String().substring(0, 10), 'direccion': '$marca en vivo',
-      'lat': 10.4625, 'lon': -73.2585, 'hermanos': 4, 'amigos': 1, 'ninos': 0});
+      'lat': 10.4625, 'lon': -73.2585, 'hermanos_sin_nombre': 4, 'amigos_sin_nombre': 1, 'ninos': 0}, const []);
     final fila = await recibido.future.timeout(const Duration(seconds: 20));
     expect(fila['direccion'], '$marca en vivo');
     await coordinador.dejarDeEscuchar(canal);

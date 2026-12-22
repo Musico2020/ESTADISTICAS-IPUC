@@ -9,6 +9,11 @@ import 'modelos.dart';
 import 'registros.dart';
 import 'reglas.dart';
 
+/// La base de datos no dejó guardar: el registro no está a su alcance o no lo puede corregir.
+class SinPermiso implements Exception {
+  const SinPermiso();
+}
+
 /// Todo el acceso a Supabase. Las reglas de acceso (RLS) las aplica la base de datos:
 /// cada consulta solo devuelve lo que el usuario puede ver.
 class Repositorio {
@@ -100,8 +105,35 @@ class Repositorio {
     }
   }
 
-  Future<String> guardarCulto(Map<String, dynamic> fila) async =>
-      (await db.from('cultos').insert(fila).select('id').single())['id'] as String;
+  /// Convierte el rechazo de permisos de la base de datos (código 42501) en [SinPermiso].
+  Future<T> _conPermiso<T>(Future<T> Function() guardar) async {
+    try {
+      return await guardar();
+    } on PostgrestException catch (e) {
+      if (e.code == '42501') throw const SinPermiso();
+      rethrow;
+    }
+  }
+
+  /// Guarda el culto con la lista completa de asistentes en una sola transacción; la base de datos calcula
+  /// los totales. Con 'id' en [culto], lo corrige.
+  Future<String> guardarCulto(Map<String, dynamic> culto, List<Map<String, dynamic>> asistentes) =>
+      _conPermiso(() async => await db.rpc('guardar_culto', params: {'p_culto': culto, 'p_asistentes': asistentes}) as String);
+
+  /// Nombres ya usados en la zona, para sugerirlos: fichas de amigos (con su teléfono) y asistentes de cultos anteriores.
+  Future<({List<Sugerencia> hermanos, List<Sugerencia> amigos})> nombresConocidos(String zona) async {
+    final r = await Future.wait([
+      db.from('personas').select('nombre,telefono').eq('tipo', 'amigo').eq('zona_id', zona).order('creado_en', ascending: false).limit(1000),
+      db.from('culto_asistentes').select('tipo,nombre,telefono,cultos!inner(zona_id)').eq('cultos.zona_id', zona)
+          .order('creado_en', ascending: false).limit(1000),
+    ]);
+    Sugerencia s(Map<String, dynamic> f) => Sugerencia(f['nombre'] as String, telefono: f['telefono'] as String?);
+    return (
+      hermanos: [for (final f in r[1]) if (f['tipo'] == 'hermano') s(f)],
+      // Primero las fichas de amigos: suelen tener el teléfono al día.
+      amigos: [for (final f in r[0]) s(f), for (final f in r[1]) if (f['tipo'] == 'amigo') s(f)],
+    );
+  }
 
   Future<String> guardarPersona(Map<String, dynamic> fila) async =>
       (await db.from('personas').insert(fila).select('id').single())['id'] as String;
