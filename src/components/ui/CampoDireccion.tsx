@@ -19,6 +19,12 @@ export default function CampoDireccion({ etiqueta, valor, error, ayuda, alCambia
   if (visto !== valor) { setVisto(valor); setMensaje(null); }
   const escrito = useRef(valor);
   useEffect(() => { escrito.current = valor; }, [valor]);
+  // La búsqueda tarda: al volver se usa el alUbicar de ahora (con la zona actual), o ninguno si el campo ya no está.
+  const aplicar = useRef<Props["alUbicar"] | null>(null);
+  useEffect(() => {
+    aplicar.current = alUbicar;
+    return () => { aplicar.current = null; };
+  });
 
   async function ubicar() {
     if (!valor.trim()) { setMensaje({ texto: "Escriba primero la dirección.", bien: false }); return; }
@@ -27,10 +33,10 @@ export default function CampoDireccion({ etiqueta, valor, error, ayuda, alCambia
     try {
       const r = await fetch(`/api/ubicar-direccion?texto=${encodeURIComponent(valor)}`);
       const datos = await r.json();
-      // Mientras se buscaba cambió la dirección: esta respuesta es de la anterior.
-      if (escrito.current !== valor) return;
+      // Mientras se buscaba cambió la dirección, o el formulario ya es otro: esta respuesta ya no corresponde.
+      if (!aplicar.current || escrito.current !== valor) return;
       if (!r.ok) { setMensaje({ texto: datos.error ?? "No se pudo ubicar la dirección.", bien: false }); return; }
-      alUbicar(datos.lat, datos.lon);
+      aplicar.current(datos.lat, datos.lon);
       setMensaje({ texto: `Ubicada en el mapa como «${datos.leida}». Revise que la casa marcada sea la correcta.`, bien: true });
     } catch {
       setMensaje({ texto: "Sin conexión. Intente de nuevo o marque la casa tocando el mapa.", bien: false });
