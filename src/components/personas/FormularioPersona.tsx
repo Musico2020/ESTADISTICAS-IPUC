@@ -1,10 +1,9 @@
 "use client";
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2 } from "lucide-react";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, SiNo } from "@/components/ui/Controles";
-import { BarraGuardar, esOtro, LineaContexto, Plegable, SelectorZona, usePrimerError } from "@/components/ui/Formulario";
+import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
 import { zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { aFilaPersona, ETIQUETA_ESTADO, personaVacia, validarPersona, type DatosPersona, type ErroresPersona, type EstadoSeguimiento } from "@/lib/persona/validar";
@@ -21,6 +20,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
   const { zonas, sectores, fallo } = useTerritorio();
   const { formulario, irAlError } = usePrimerError();
   const [vuelta, setVuelta] = useState(0);
+  const guardado = useGuardado(d);
   const [errores, setErrores] = useState<ErroresPersona>({});
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -41,6 +41,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
     const otro = esOtro(e);
     const encontrados = validarPersona(d);
     setErrores(encontrados);
+    guardado.ocultar();
     setAviso("");
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
@@ -52,7 +53,9 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
     setEnviando(false);
     if (r.error || !r.data) { setAviso(FALLO_GUARDAR); return; }
     if (!otro) { alGuardar(r.data.id); return; }
-    setD(personaVacia(d.zona_id, cultoId));
+    const vacio = personaVacia(d.zona_id, cultoId);
+    setD(vacio);
+    guardado.mostrar(vacio);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
   }
@@ -76,7 +79,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
 
   return (
     <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
-      {vuelta > 0 && <p className="exito-box" role="status"><CheckCircle2 size={18} /><span>Ficha guardada. Ya puede registrar la siguiente.</span></p>}
+      <Guardado visible={guardado.visible}>Ficha guardada. Ya puede registrar la siguiente.</Guardado>
 
       <LineaContexto texto={nombreZona ?? "Elija la zona"} abierta={!d.zona_id}>
         <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir={puedeElegir} error={errores.zona_id} alCambiar={(z) => poner("zona_id", z)} />

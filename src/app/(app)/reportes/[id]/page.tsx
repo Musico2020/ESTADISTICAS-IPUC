@@ -18,7 +18,6 @@ import {
   Trash2,
   HeartPulse,
   FileText,
-  X,
   CheckCircle2,
 } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
@@ -124,16 +123,8 @@ export default function DetalleReporte() {
   if (editando) {
     return (
       <div className="pila">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <h1>
-            <Edit3 size={24} style={{ color: "var(--marca)" }} />
-            <span>Editar Reporte</span>
-          </h1>
-          <button className="boton secundario" onClick={() => setEditando(false)}>
-            <X size={16} />
-            <span>Cancelar edición</span>
-          </button>
-        </div>
+        <div className="cabecera"><h1><Edit3 size={26} /><span>Corregir jornada</span></h1>
+          <button className="boton fantasma" onClick={() => setEditando(false)}>Cancelar</button></div>
         <FormularioReporte
           inicial={aDatos(r)}
           reporteId={r.id}

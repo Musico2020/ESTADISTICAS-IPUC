@@ -612,7 +612,8 @@ td.numero { font-weight: 700; }
 .contexto > summary > b { text-wrap: balance; }
 .contexto > summary > span { margin-left: auto; color: var(--azul); font-weight: 700; }
 .contexto > div { padding: 6px 20px 20px; }
-.plegable > summary > span { margin-left: auto; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plegable > summary > b { flex-shrink: 0; }
+.plegable > summary > span { margin-left: auto; min-width: 0; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plegable > summary > svg { color: var(--tenue); flex-shrink: 0; transition: transform 0.15s; }
 .plegable[open] > summary > svg { transform: rotate(180deg); }
 .plegable-contenido { display: flex; flex-direction: column; gap: 14px; padding: 6px 20px 20px; }
@@ -637,7 +638,6 @@ td.numero { font-weight: 700; }
 .barra-botones { display: flex; gap: 8px; }
 @media (min-width: 960px) { .barra-guardar { bottom: 16px; } }
 @media (max-width: 620px) {
-  .plegable > summary > span { white-space: normal; text-align: right; line-height: 1.25; }
   .barra-guardar { padding: 10px 12px; }
   .barra-resumen { flex-basis: 100%; }
   .barra-botones { flex: 1; }
@@ -663,7 +663,6 @@ html:has(.barra-guardar .aviso) { scroll-padding-bottom: 300px; }
 /* «Más datos» de un integrante: un plegable dentro de una tarjeta. */
 .integrante .plegable > summary { padding: 6px 14px; min-height: 48px; }
 .integrante .plegable-contenido { padding: 6px 14px 14px; }
-.integrante .plegable > summary > b { white-space: nowrap; }
 /* La casilla de autorización va dentro de un .campo: que no tome el alto ni el relleno de los campos de texto, y que se vea el foco. */
 .campo .casilla input[type="checkbox"] { min-height: 0; padding: 0; }
 .campo .casilla input[type="checkbox"]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
@@ -677,3 +676,6 @@ html:has(.barra-guardar .aviso) { scroll-padding-bottom: 300px; }
 @media (max-width: 959px) { .chip-manzana button { width: 48px; height: 48px; } }
 /* La sección de manzanas es un .campo (para su error): los estilos de campo no tocan los controles del mapa. */
 .campo .leaflet-control-layers input { all: revert; }
+.campo.manzanas { gap: 12px; }
+/* En el celular el mapa de la jornada deja ver las manzanas elegidas y se puede pasar de largo. */
+@media (max-width: 620px) { .manzanas .mapa { height: 45vh; min-height: 260px; } }

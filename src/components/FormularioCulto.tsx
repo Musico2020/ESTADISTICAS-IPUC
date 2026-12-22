@@ -1,11 +1,10 @@
 "use client";
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2 } from "lucide-react";
 import CasasRecientes from "@/components/CasasRecientes";
 import { usePerfil } from "@/components/ContextoPerfil";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { Campo, ContadorFila, SiNo } from "@/components/ui/Controles";
-import { BarraGuardar, esOtro, LineaContexto, Plegable, SelectorZona, usePrimerError } from "@/components/ui/Formulario";
+import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
 import type { CasaReciente } from "@/lib/culto/recientes";
 import { aFilaCulto, cultoVacio, validarCulto, type DatosCulto, type ErroresCulto } from "@/lib/culto/validar";
@@ -31,6 +30,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
   const [enviando, setEnviando] = useState(false);
   // Cultos guardados con «registrar otro»: al cambiar, el formulario se crea de nuevo.
   const [vuelta, setVuelta] = useState(0);
+  const guardado = useGuardado(d);
 
   const permitidas = useMemo(() => zonasPermitidas(perfil, zonas), [perfil, zonas]);
   const marcador = useMemo(() => (d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : null), [d.lat, d.lon]);
@@ -72,6 +72,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     const otro = esOtro(e);
     const encontrados = validarCulto(d);
     setErrores(encontrados);
+    guardado.ocultar();
     setAviso("");
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
@@ -83,7 +84,9 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
       return;
     }
     if (!otro) { alGuardar(r.data as string); return; }
-    setD({ ...cultoVacio(d.zona_id), fecha: d.fecha });
+    const vacio = { ...cultoVacio(d.zona_id), fecha: d.fecha };
+    setD(vacio);
+    guardado.mostrar(vacio);
     setAvisoPunto("");
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
@@ -95,7 +98,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
 
   return (
     <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
-      {vuelta > 0 && <p className="exito-box" role="status"><CheckCircle2 size={18} /><span>Culto guardado. Ya puede registrar el siguiente.</span></p>}
+      <Guardado visible={guardado.visible}>Culto guardado. Ya puede registrar el siguiente.</Guardado>
 
       <LineaContexto texto={`${textoFecha(d.fecha)}, ${nombreZona ?? "elija la zona"}`} abierta={!d.zona_id}>
         <Campo etiqueta="Fecha del culto" error={errores.fecha}>

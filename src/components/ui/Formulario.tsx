@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertCircle, ChevronDown, Layers } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Layers } from "lucide-react";
 import { Campo, Falta } from "@/components/ui/Controles";
 import type { Zona } from "@/lib/tipos";
 
@@ -24,6 +24,19 @@ export function usePrimerError() {
 
 /** Si se envió con «Guardar y registrar otro». */
 export const esOtro = (e: FormEvent) => (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "otro";
+
+/**
+ * Aviso de «Guardar y registrar otro». Recuerda el formulario vacío que se dejó: con el primer cambio los datos
+ * ya son otros y el aviso se va. Al volver a guardar se quita con ocultar().
+ */
+export function useGuardado<T>(datos: T) {
+  const [vacio, setVacio] = useState<T | null>(null);
+  return { visible: datos === vacio, mostrar: (nuevo: T) => setVacio(() => nuevo), ocultar: () => setVacio(null) };
+}
+
+export function Guardado({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return visible ? <p className="exito-box" role="status"><CheckCircle2 size={18} /><span>{children}</span></p> : null;
+}
 
 /**
  * Parte opcional de un formulario. [abierto] solo cuenta al aparecer: después la abre y la cierra la persona.

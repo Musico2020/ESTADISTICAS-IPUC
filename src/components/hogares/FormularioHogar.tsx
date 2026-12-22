@@ -1,10 +1,10 @@
 "use client";
 import { useMemo, useState, type FormEvent } from "react";
-import { Baby, CheckCircle2, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { Baby, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Falta, SiNo } from "@/components/ui/Controles";
-import { BarraGuardar, esOtro, LineaContexto, Plegable, SelectorZona, usePrimerError } from "@/components/ui/Formulario";
+import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
 import {
   aParametrosHogar, esMenor, hayMenores, hogarVacio, integranteVacio, PARENTESCOS, validarHogar,
@@ -26,6 +26,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
   const { zonas, sectores, fallo } = useTerritorio();
   const { formulario, irAlError } = usePrimerError();
   const [vuelta, setVuelta] = useState(0);
+  const guardado = useGuardado(d);
   const [errores, setErrores] = useState<ErroresHogar>({});
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -76,6 +77,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
     const otro = esOtro(e);
     const encontrados = validarHogar(d);
     setErrores(encontrados);
+    guardado.ocultar();
     setAviso("");
     if (Object.values(encontrados).some(Boolean)) { irAlError(); return; }
     setEnviando(true);
@@ -83,7 +85,9 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
     setEnviando(false);
     if (error || !data) { setAviso(FALLO_GUARDAR); return; }
     if (!otro) { alGuardar(data as string); return; }
-    setD(hogarVacio(d.zona_id, cultoId));
+    const vacio = hogarVacio(d.zona_id, cultoId);
+    setD(vacio);
+    guardado.mostrar(vacio);
     setClaves([0]);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
@@ -93,7 +97,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
 
   return (
     <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
-      {vuelta > 0 && <p className="exito-box" role="status"><CheckCircle2 size={18} /><span>Hogar guardado. Ya puede registrar el siguiente.</span></p>}
+      <Guardado visible={guardado.visible}>Hogar guardado. Ya puede registrar el siguiente.</Guardado>
 
       <LineaContexto texto={nombreZona ?? "Elija la zona"} abierta={!d.zona_id}>
         <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir={puedeElegir} error={errores.zona_id} alCambiar={(z) => poner("zona_id", z)} />

@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, X } from "lucide-react";
+import { X } from "lucide-react";
 import MapaDinamico from "@/components/MapaDinamico";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, ContadorFila, Falta } from "@/components/ui/Controles";
-import { BarraGuardar, esOtro, LineaContexto, Plegable, SelectorZona, usePrimerError } from "@/components/ui/Formulario";
+import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
 import { hoyColombia, textoFecha } from "@/lib/fecha";
 import { construirCasos, reporteVacio, validarReporte, type DatosReporte, type Errores } from "@/lib/reporte/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
@@ -18,13 +18,14 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
   const perfil = usePerfil();
   const puedeElegir = eligeZona(perfil);
   const nuevo = (zona_id: string, fecha_jornada: string): DatosReporte => ({
-    ...reporteVacio(), zona_id, fecha_jornada, hogares_visitados: "0", personas_contactadas: "0", personas_aceptan_visita: "0", ninos_alcanzados: "0",
+    ...reporteVacio(), zona_id, fecha_jornada, hogares_visitados: "0", personas_contactadas: "0", personas_aceptan_visita: "0",
     responsable_nombre: perfil.rol === "usuario" ? "" : perfil.nombre_completo,
     coordinador_nombre: perfil.rol === "usuario" ? "" : perfil.nombre_completo,
   });
   const [d, setD] = useState<DatosReporte>(() => inicial ?? nuevo(perfil.zona_id ?? "", hoyColombia()));
   const { formulario, irAlError } = usePrimerError();
   const [vuelta, setVuelta] = useState(0);
+  const guardado = useGuardado(d);
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [manzanas, setManzanas] = useState<Manzana[]>([]);
   const [errores, setErrores] = useState<Errores>({});
@@ -70,6 +71,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
     const otro = esOtro(e);
     const encontrados = validarReporte(d);
     setErrores(encontrados);
+    guardado.ocultar();
     setFalloEnvio("");
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
@@ -98,11 +100,14 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
     });
     setEnviando(false);
     if (error) {
-      setFalloEnvio(error.code === "42501" ? "No tiene permiso para corregir este registro." : FALLO_GUARDAR);
+      const sinPermiso = reporteId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar esta jornada.";
+      setFalloEnvio(error.code === "42501" ? sinPermiso : FALLO_GUARDAR);
       return;
     }
     if (!otro) { alGuardar(data as string); return; }
-    setD(nuevo(d.zona_id, d.fecha_jornada));
+    const vacio = nuevo(d.zona_id, d.fecha_jornada);
+    setD(vacio);
+    guardado.mostrar(vacio);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
   }
@@ -123,10 +128,11 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
   );
   const zonaActual = zonas.find((z) => z.id === d.zona_id);
   const casos = [d.caso_enfermo, d.caso_sordo, d.caso_consejeria].filter(Boolean).length;
+  const ninos = d.ninos_alcanzados === "" ? "Falta" : `${+d.ninos_alcanzados} ${+d.ninos_alcanzados === 1 ? "niño" : "niños"}`;
 
   return (
     <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
-      {vuelta > 0 && <p className="exito-box" role="status"><CheckCircle2 size={18} /><span>Jornada guardada. Ya puede registrar la siguiente.</span></p>}
+      <Guardado visible={guardado.visible}>Jornada guardada. Ya puede registrar la siguiente.</Guardado>
 
       <LineaContexto texto={`${textoFecha(d.fecha_jornada)}, ${zonaActual?.nombre ?? "elija la zona"}`} abierta={!d.zona_id}>
         <Campo etiqueta="Fecha de la jornada" error={errores.fecha_jornada}>
@@ -136,13 +142,13 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
           alCambiar={(zona_id) => { setD((a) => ({ ...a, zona_id, manzanas: [] })); setErrores((e) => ({ ...e, zona_id: undefined })); }} />
       </LineaContexto>
 
-      <section className="tarjeta pila campo">
+      <section className="tarjeta pila campo manzanas">
         <h2>Manzanas trabajadas</h2>
         {d.zona_id ? (
           <>
             <p className="tenue">Toque en el mapa las manzanas evangelizadas.</p>
             {/* Si faltan manzanas, el foco llega aquí. La clave encuadra de nuevo al cambiar de zona. */}
-            <div data-foco tabIndex={-1}>
+            <div data-foco tabIndex={-1} role="group" aria-label="Manzanas trabajadas">
               <MapaDinamico key={d.zona_id} zonas={zonasVisibles} manzanas={manzanasZona} estados={sinEstados} seleccion={seleccion} alTocar={alternar} />
             </div>
           </>
@@ -207,7 +213,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
         {casos > 0 && area("descripcion_caso", "Describa brevemente el caso")}
       </Plegable>
 
-      <Plegable titulo="Evangelismo a niños" resumen={d.evangelismo_ninos ? `${d.ninos_alcanzados || 0} niños` : "Opcional"} error={!!errores.ninos_alcanzados}
+      <Plegable titulo="Evangelismo a niños" resumen={d.evangelismo_ninos ? ninos : "Opcional"} error={!!errores.ninos_alcanzados}
         abierto={!!inicial?.evangelismo_ninos}>
         {casilla("evangelismo_ninos", "Se realizó evangelismo a niños")}
         {d.evangelismo_ninos && contador("ninos_alcanzados", "Niños alcanzados (aproximado)")}

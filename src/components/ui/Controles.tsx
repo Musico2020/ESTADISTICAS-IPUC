@@ -9,7 +9,7 @@ export function Contador({ nombre, valor, alCambiar, max = 9999, etiqueta }: {
   return (
     <div className="contador">
       <button type="button" aria-label={`Restar uno a ${etiqueta}`} disabled={n <= 0} onClick={() => alCambiar(String(Math.max(0, n - 1)))}>−</button>
-      <input name={nombre} inputMode="numeric" aria-label={etiqueta} value={valor} placeholder="0"
+      <input name={nombre} inputMode="numeric" aria-label={etiqueta} value={valor} placeholder="—"
         onChange={(e) => alCambiar(e.target.value.replace(/[^\d]/g, "").slice(0, String(max).length))} />
       <button type="button" aria-label={`Sumar uno a ${etiqueta}`} disabled={n >= max} onClick={() => alCambiar(String(Math.min(max, n + 1)))}>+</button>
     </div>
