@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:latlong2/latlong.dart';
 
 import 'modelos.dart';
+import 'registros.dart';
 import 'reglas.dart';
 
 /// Todo el acceso a Supabase. Las reglas de acceso (RLS) las aplica la base de datos:
@@ -73,6 +74,13 @@ class Repositorio {
   Future<List<Map<String, dynamic>>> hogares({bool soloConUbicacion = true}) {
     final q = db.from('hogares').select('id,zona_id,familia,direccion,lat,lon,casa,pide_oracion,creado_en,personas(edad,enfermo,pide_oracion)');
     return soloConUbicacion ? q.not('lat', 'is', null) : q;
+  }
+
+  /// Un registro con todo lo que muestra su detalle y lo que necesita su formulario para corregirlo.
+  /// null si no existe o no está al alcance de la persona.
+  Future<Fila?> registro(SeccionRegistro s, String id) {
+    final c = configDe(s);
+    return db.from(c.tabla).select(c.detalle).eq('id', id).maybeSingle();
   }
 
   Future<String> guardarCulto(Map<String, dynamic> fila) async =>
