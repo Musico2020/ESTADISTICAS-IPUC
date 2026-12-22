@@ -229,6 +229,7 @@ class Seccion extends StatelessWidget {
     final tenue = Theme.of(context).colorScheme.onSurfaceVariant;
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
+      semanticContainer: false,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -285,9 +286,12 @@ class SelectorZona extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!puedeElegir) {
       final nombre = zonas.where((z) => z.id == valor).map((z) => z.nombre).firstOrNull ?? '...';
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: InputDecorator(decoration: const InputDecoration(labelText: 'Zona', prefixIcon: Icon(Icons.layers)), child: Text(nombre, style: const TextStyle(fontWeight: FontWeight.w700))),
+      return PuntoError(
+        error,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: InputDecorator(decoration: InputDecoration(labelText: 'Zona', errorText: error, prefixIcon: const Icon(Icons.layers)), child: Text(nombre, style: const TextStyle(fontWeight: FontWeight.w700))),
+        ),
       );
     }
     return PuntoError(
@@ -424,6 +428,8 @@ class _BotonDireccionState extends State<BotonDireccion> {
   bool _bien = false;
   Timer? _espera;
   String? _ultimo;
+  /// Número de la búsqueda en curso: al descartarla sube y su respuesta ya no cuenta.
+  int _pedido = 0;
 
   @override
   void initState() {
@@ -443,10 +449,16 @@ class _BotonDireccionState extends State<BotonDireccion> {
   }
 
   void _anular() {
-    if (mounted && _buscando) setState(() => _buscando = false);
+    if (!mounted || !_buscando) return;
+    _pedido++;
+    // Lo descartado se puede volver a buscar, aunque el texto sea el mismo.
+    _ultimo = null;
+    setState(() => _buscando = false);
   }
 
   void _alEscribir() {
+    // El control avisa también al mover el cursor: solo cuenta si cambió el texto.
+    if (_buscando && widget.direccion.text.trim() != _ultimo) _anular();
     _espera?.cancel();
     _espera = Timer(const Duration(milliseconds: 1500), _sola);
   }
@@ -478,8 +490,8 @@ class _BotonDireccionState extends State<BotonDireccion> {
     _ultimo = texto;
     // Pedirla con el botón deja viejo lo anterior (un GPS en camino); la búsqueda sola no.
     if (!sola) widget.vigencia?.value++;
-    final turno = widget.vigencia?.value;
-    bool vieja() => !mounted || turno != widget.vigencia?.value;
+    final pedido = ++_pedido;
+    bool vieja() => !mounted || pedido != _pedido;
     setState(() { _buscando = true; _mensaje = null; });
     try {
       final r = await widget.buscar(texto);

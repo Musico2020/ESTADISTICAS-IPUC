@@ -29,6 +29,7 @@ class _PruebaState extends State<_Prueba> {
 
   @override
   Widget build(BuildContext context) => FormularioUnico(
+        foto: () => _telefono.text,
         titulo: 'Prueba', resumen: '20 personas', textoGuardar: 'Guardar culto', enviando: false, vuelta: _vuelta,
         guardar: _guardar, guardarOtro: () => _guardar(otro: true),
         hijos: [

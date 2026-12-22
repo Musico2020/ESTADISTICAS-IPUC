@@ -18,6 +18,9 @@ class _Repo extends Repositorio {
   _Repo() : super(SupabaseClient('http://localhost:1', 'x', authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit, autoRefreshToken: false)));
   List<CasaReciente> casas = const [];
   Completer<({LatLng? punto, String mensaje})>? busqueda;
+  int busquedas = 0;
+  /// Con valor, el guardado queda en espera hasta completarlo.
+  Completer<void>? guardando;
   Map<String, dynamic>? culto;
   List<Map<String, dynamic>>? asistentes;
 
@@ -28,11 +31,15 @@ class _Repo extends Repositorio {
   @override
   Future<({List<LatLng>? contorno, String fuente})> casaEn(LatLng p) async => (contorno: null, fuente: 'estimada');
   @override
-  Future<({LatLng? punto, String mensaje})> ubicarDireccion(String texto) => (busqueda = Completer()).future;
+  Future<({LatLng? punto, String mensaje})> ubicarDireccion(String texto) {
+    busquedas++;
+    return (busqueda = Completer()).future;
+  }
   @override
   Future<String> guardarCulto(Map<String, dynamic> c, List<Map<String, dynamic>> a) async {
     culto = c;
     asistentes = a;
+    await guardando?.future;
     return 'nuevo';
   }
 }
@@ -63,12 +70,15 @@ void main() {
   late _Repo repo;
   Completer<(LatLng?, int?, String?)>? gps;
 
+  Object? resultado;
+
   setUp(() {
+    resultado = 'sin cerrar';
     repo = _Repo()..casas = [_casa1, _casa2];
     gps = null;
   });
 
-  Future<void> abrir(WidgetTester t, {Rol rol = Rol.administrador, Map<String, dynamic>? registro}) async {
+  Future<void> abrir(WidgetTester t, {Rol rol = Rol.administrador, Map<String, dynamic>? registro, double letra = 1}) async {
     t.view.physicalSize = const Size(360, 700);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -76,9 +86,10 @@ void main() {
     final sesion = Sesion(repo, Perfil(id: '1', nombre: 'Prueba', rol: rol, zonaId: 'z1'), zonas, const [], const []);
     await t.pumpWidget(MaterialApp(
       theme: temaIpuc(),
+      builder: (c, h) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(letra)), child: h!),
       home: Builder(
         builder: (c) => TextButton(
-          onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(
+          onPressed: () async => resultado = await Navigator.of(c).push<Object?>(MaterialPageRoute(
               builder: (_) => FormularioCulto(sesion: sesion, registro: registro, gps: () => (gps = Completer()).future))),
           child: const Text('abrir'),
         ),
@@ -267,4 +278,257 @@ void main() {
     await t.tap(find.bySemanticsLabel('Sumar uno a Niños'));
     expect(c.text, '1');
   });
+
+  const pregunta = '¿Salir sin guardar?';
+  Future<void> atras(WidgetTester t) async {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
+
+  Future<void> cerrar(WidgetTester t) async {
+    await t.tap(find.text('Cerrar'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> escribir(WidgetTester t, Finder f, String texto) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.enterText(f, texto);
+    await t.pump();
+  }
+
+  Future<void> pulsar(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('sin cambios se sale sin preguntar, también al corregir', (t) async {
+    await abrir(t);
+    await cerrar(t);
+    expect(find.text(pregunta), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+    await abrir(t, registro: _registro);
+    await atras(t);
+    expect(find.text(pregunta), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+  });
+
+  testWidgets('con cambios pregunta una sola vez; «Seguir aquí» se queda y «Salir» sale', (t) async {
+    await abrir(t);
+    await escribir(t, campo('Dirección de la casa'), 'Calle 9');
+    await atras(t);
+    expect(find.text(pregunta), findsOneWidget);
+    expect(find.text('Se perderá lo que escribió.'), findsOneWidget);
+    await pulsar(t, find.text('Seguir aquí'));
+    expect(find.text(pregunta), findsNothing);
+    expect(find.text('Calle 9'), findsOneWidget);
+    await cerrar(t);
+    // Atrás con la pregunta abierta solo la cierra.
+    await atras(t);
+    expect(find.text(pregunta), findsNothing);
+    expect(find.text('abrir'), findsNothing);
+    await cerrar(t);
+    await pulsar(t, find.text('Salir'));
+    expect(find.text('abrir'), findsOneWidget);
+    expect(resultado, isNull);
+  });
+
+  testWidgets('un punto marcado en el mapa cuenta como cambio', (t) async {
+    await abrir(t, registro: _registro);
+    t.widget<MapaBase>(find.byType(MapaBase)).alTocar!(_enZona2);
+    await t.pump();
+    await cerrar(t);
+    expect(find.text(pregunta), findsOneWidget);
+  });
+
+  testWidgets('después de guardar sale derecho con true', (t) async {
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(find.text(pregunta), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+    expect(resultado, true);
+  });
+
+  testWidgets('mientras guarda no se puede salir ni cambiar nada', (t) async {
+    repo.guardando = Completer();
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    await t.showKeyboard(campo('Dirección de la casa'));
+    await t.tap(find.text('Guardar culto'));
+    await t.pump();
+    await t.pump();
+    expect(t.testTextInput.isVisible, isFalse);
+    await t.tap(find.text('Cerrar'));
+    await t.pump();
+    expect(find.text(pregunta), findsNothing);
+    expect(find.textContaining('Se está guardando'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pump();
+    expect(find.text('Guardando...'), findsOneWidget);
+    await t.tap(find.text('Carrera 21 # 17-08'), warnIfMissed: false);
+    await t.pump();
+    expect(marcado(t), _enZona1);
+    repo.guardando!.complete();
+    await t.pumpAndSettle();
+    expect(resultado, true);
+  });
+
+  testWidgets('registrar otro deja todo limpio: el segundo culto no hereda nada y salir no pregunta', (t) async {
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    for (var n = 0; n < 3; n++) {
+      await escribir(t, find.descendant(of: find.byType(Contador).at(n), matching: find.byType(TextField)), '${n + 2}');
+    }
+    await escribir(t, campo('Ofrenda (pesos)'), '5000');
+    await pulsar(t, find.text('Nombres de asistentes'));
+    await escribir(t, campo('Nombre del hermano'), 'Ana Ruiz');
+    await pulsar(t, find.byTooltip('Agregar').first);
+    await escribir(t, campo('Nombre del amigo'), 'Luis Gil');
+    await pulsar(t, find.byTooltip('Agregar').last);
+    await escribir(t, campo('Teléfono (opcional)'), '3001112233');
+    await pulsar(t, find.text('Dueño de la casa'));
+    await escribir(t, campo('Nombre del dueño'), 'Don José');
+    await pulsar(t, find.text('Enfermos y observaciones'));
+    await pulsar(t, find.bySemanticsLabel(RegExp(r'Hubo personas enfermas\?: Sí')));
+    await pulsar(t, find.bySemanticsLabel(RegExp(r'Se oró por ellas\?: Sí')));
+    await escribir(t, campo('Observaciones'), 'Algo');
+    await tocar(t, 'Guardar y registrar otro');
+    await t.pumpAndSettle();
+    expect(repo.culto!['ofrenda'], 5000);
+    expect(repo.asistentes, hasLength(2));
+    await cerrar(t);
+    expect(find.text(pregunta), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+    // Otra vez, ahora guardando el segundo (cuando ya se fue el aviso del primero).
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    repo.culto = null;
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    await escribir(t, campo('Ofrenda (pesos)'), '5000');
+    await pulsar(t, find.text('Enfermos y observaciones'));
+    await pulsar(t, find.bySemanticsLabel(RegExp(r'Hubo personas enfermas\?: Sí')));
+    await escribir(t, campo('Observaciones'), 'Algo');
+    await pulsar(t, find.text('Nombres de asistentes'));
+    await escribir(t, campo('Nombre del hermano'), 'Ana Ruiz');
+    await pulsar(t, find.byTooltip('Agregar').first);
+    await tocar(t, 'Guardar y registrar otro');
+    await t.pumpAndSettle();
+    await tocar(t, 'Carrera 21 # 17-08');
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(repo.culto, {
+      'zona_id': 'z1', 'fecha': hoyIso(), 'direccion': 'Carrera 21 # 17-08', 'dueno_casa': null, 'lat': _enZona2.latitude, 'lon': _enZona2.longitude,
+      'precision_m': null, 'hermanos_sin_nombre': 0, 'amigos_sin_nombre': 0, 'ninos': 0, 'ofrenda': 0, 'hubo_enfermos': false, 'se_oro_enfermos': false,
+      'observaciones': null,
+    });
+    expect(repo.asistentes, isEmpty);
+  });
+
+  testWidgets('si cambia el texto, la respuesta de la búsqueda anterior se descarta', (t) async {
+    await abrir(t);
+    await escribir(t, campo('Dirección de la casa'), 'Calle 9 # 1-2');
+    await tocar(t, 'Ubicar esta dirección');
+    await escribir(t, campo('Dirección de la casa'), 'Calle 9 # 1-25');
+    expect(find.text('Buscando...'), findsNothing);
+    repo.busqueda!.complete((punto: _enZona2, mensaje: 'Ubicada tarde'));
+    await t.pump();
+    expect(marcado(t), isNull);
+    expect(find.text('Ubicada tarde'), findsNothing);
+    await t.pump(const Duration(seconds: 2));
+    expect(repo.busquedas, 2);
+  });
+
+  testWidgets('una búsqueda automática descartada se puede repetir con el mismo texto', (t) async {
+    await abrir(t);
+    await escribir(t, campo('Dirección de la casa'), 'Calle 9 # 1-2');
+    await t.pump(const Duration(seconds: 2));
+    expect(repo.busquedas, 1);
+    await tocar(t, 'Cambiar');
+    await t.pumpAndSettle();
+    t.widget<SelectorZona>(find.byType(SelectorZona)).alCambiar('z2');
+    await t.pump();
+    // Al salir del campo vuelve a buscar.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pump();
+    expect(repo.busquedas, 2);
+  });
+
+  testWidgets('si cambia la dirección de una casa reciente, avisa de dónde es el punto', (t) async {
+    const aviso = 'El punto es de Calle 18B # 19-30. Verifique que sea la casa.';
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    expect(find.text(aviso), findsNothing);
+    await escribir(t, campo('Dirección de la casa'), 'Calle 18B # 19-40');
+    expect(find.text(aviso), findsOneWidget);
+    expect(marcado(t), _enZona1);
+    await escribir(t, campo('Dirección de la casa'), 'calle 18b # 19-30');
+    expect(find.text(aviso), findsNothing);
+    await escribir(t, campo('Dirección de la casa'), 'Otra');
+    t.widget<MapaBase>(find.byType(MapaBase)).alTocar!(_enZona1);
+    await t.pump();
+    expect(find.text(aviso), findsNothing);
+  });
+
+  testWidgets('una casa sin dueño no borra el dueño escrito, pero sí el que puso otra casa', (t) async {
+    String dueno() => t.widget<TextField>(campo('Nombre del dueño')).controller!.text;
+    await abrir(t);
+    await pulsar(t, find.text('Dueño de la casa'));
+    await escribir(t, campo('Nombre del dueño'), 'Don José');
+    await pulsar(t, find.text('Carrera 21 # 17-08'));
+    expect(dueno(), 'Don José');
+    await pulsar(t, find.text('Calle 18B # 19-30'));
+    expect(dueno(), 'Hna. Rosa');
+    await pulsar(t, find.text('Carrera 21 # 17-08'));
+    expect(dueno(), '');
+  });
+
+  testWidgets('lectores de pantalla: casa elegida y encabezados separados del contenido', (t) async {
+    final semantica = t.ensureSemantics();
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    expect(t.getSemantics(find.text('Calle 18B # 19-30').first), isSemantics(isSelected: true, isButton: true));
+    await t.ensureVisible(find.text('Dueño de la casa'));
+    await t.pumpAndSettle();
+    expect(t.getSemantics(find.text('Dueño de la casa')), isSemantics(isButton: true, label: 'Dueño de la casa\nHna. Rosa'));
+    expect(t.getSemantics(find.text('Niños')).label, 'Niños');
+    semantica.dispose();
+  });
+
+  testWidgets('con zona fija y sin zona en el perfil, el error de zona se ve', (t) async {
+    t.view.physicalSize = const Size(360, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final sesion = Sesion(repo, Perfil(id: '1', nombre: 'Prueba', rol: Rol.liderZona), const [], const [], const []);
+    await t.pumpWidget(MaterialApp(theme: temaIpuc(), home: FormularioCulto(sesion: sesion)));
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(find.text('Elija la zona').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('el culto completo cabe en 360 px con letra 1.3', (t) async {
+    await abrir(t, letra: 1.3, registro: _registro);
+    expect(t.takeException(), isNull);
+    await tocar(t, 'Guardar corrección');
+    await t.pumpAndSettle();
+    await escribir(t, find.widgetWithText(TextFormField, '12'), '123');
+    await cerrar(t);
+    expect(t.takeException(), isNull);
+    await pulsar(t, find.text('Salir'));
+    await abrir(t, letra: 1.3);
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    await tocar(t, 'Calle 18B # 19-30');
+    await escribir(t, campo('Dirección de la casa'), 'Otra dirección bien larga para el aviso # 19-40');
+    await pulsar(t, find.text('Nombres de asistentes'));
+    await pulsar(t, find.text('Dueño de la casa'));
+    await pulsar(t, find.text('Enfermos y observaciones'));
+    await pulsar(t, find.bySemanticsLabel(RegExp(r'Hubo personas enfermas\?: Sí')));
+    expect(t.takeException(), isNull);
+  });
+
 }

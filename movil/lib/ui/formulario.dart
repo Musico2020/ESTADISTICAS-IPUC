@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../datos/reglas.dart';
+import 'campos.dart';
 import 'tema.dart';
 
 /// Formulario en una sola pantalla con los botones de guardar siempre a la vista, también con el teclado abierto.
-class FormularioUnico extends StatelessWidget {
+/// Pregunta antes de salir si [foto] cambió. El formulario guarda y sale con Navigator.pop, que no pregunta.
+class FormularioUnico extends StatefulWidget {
   const FormularioUnico({
     super.key,
     required this.titulo,
@@ -15,6 +17,7 @@ class FormularioUnico extends StatelessWidget {
     required this.textoGuardar,
     required this.enviando,
     required this.guardar,
+    required this.foto,
     this.guardarOtro,
     this.vuelta = 0,
   });
@@ -24,13 +27,73 @@ class FormularioUnico extends StatelessWidget {
   final String textoGuardar;
   final bool enviando;
   final VoidCallback guardar;
+  /// Todo lo que la persona puede cambiar, en un texto comparable. Se toma al abrir y cada vez que cambia [vuelta];
+  /// si al salir es distinto, hay algo sin guardar.
+  final String Function() foto;
   /// Guarda y deja el formulario listo para otro. null al corregir.
   final VoidCallback? guardarOtro;
   /// Cambia al registrar otro: el contenido se crea de nuevo, arriba y con lo opcional cerrado.
   final int vuelta;
 
   @override
-  Widget build(BuildContext context) {
+  State<FormularioUnico> createState() => _FormularioUnicoState();
+}
+
+class _FormularioUnicoState extends State<FormularioUnico> {
+  late String _alAbrir;
+  bool _preguntando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _alAbrir = widget.foto();
+  }
+
+  @override
+  void didUpdateWidget(FormularioUnico anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.vuelta != widget.vuelta) _alAbrir = widget.foto();
+    // Al empezar a guardar se cierra el teclado: el contenido queda bloqueado.
+    if (widget.enviando && !anterior.enviando) FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  /// Atrás del sistema o «Cerrar».
+  Future<void> _salir() async {
+    if (_preguntando) return;
+    // Salir a medio guardar dejaría sin saber si quedó guardado: se espera la respuesta.
+    if (widget.enviando) return avisar(context, 'Se está guardando. Espere un momento.');
+    if (widget.foto() == _alAbrir) return Navigator.of(context).pop();
+    _preguntando = true;
+    final salir = await showDialog<bool>(
+      context: context,
+      builder: (c) {
+        TextButton boton(String texto, bool valor, [Color? color]) => TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(64, 48), foregroundColor: color),
+              onPressed: () => Navigator.of(c).pop(valor),
+              child: Text(texto),
+            );
+        return AlertDialog(
+          title: const Text('¿Salir sin guardar?', style: TextStyle(fontFamily: letraTitulo, fontSize: 20, fontWeight: FontWeight.w600)),
+          content: const Text('Se perderá lo que escribió.'),
+          actions: [boton('Seguir aquí', false), boton('Salir', true, Theme.of(c).colorScheme.error)],
+        );
+      },
+    );
+    _preguntando = false;
+    if (salir == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (salio, _) {
+          if (!salio) _salir();
+        },
+        child: _pantalla(context),
+      );
+
+  Widget _pantalla(BuildContext context) {
+    final FormularioUnico(:titulo, :hijos, :resumen, :textoGuardar, :enviando, :guardar, :guardarOtro, :vuelta) = widget;
     final esquema = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -45,13 +108,17 @@ class FormularioUnico extends StatelessWidget {
           const SizedBox(width: 6),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: SingleChildScrollView(
-          key: ValueKey(vuelta),
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos),
+      // Mientras guarda, lo que se escribiera se perdería: el contenido no responde.
+      body: AbsorbPointer(
+        absorbing: enviando,
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: SingleChildScrollView(
+            key: ValueKey(vuelta),
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos),
+          ),
         ),
       ),
       // En bottomNavigationBar y subida lo que mida el teclado: los botones siguen a la vista, lo que se
@@ -121,9 +188,10 @@ class _PlegableState extends State<Plegable> {
     final tenue = Theme.of(context).colorScheme.onSurfaceVariant;
     return Card(
         margin: const EdgeInsets.only(bottom: 10),
+        semanticContainer: false,
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Semantics(
+          MergeSemantics(child: Semantics(
             button: true,
             expanded: _abierto,
             child: InkWell(
@@ -156,7 +224,7 @@ class _PlegableState extends State<Plegable> {
                 ),
               ),
             ),
-          ),
+          )),
           if (_abierto)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
@@ -200,7 +268,7 @@ class CasasRecientes extends StatelessWidget {
             for (final c in casas)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: OutlinedButton(
+                child: MergeSemantics(child: Semantics(selected: c.direccion == elegida, child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 50),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -213,7 +281,7 @@ class CasasRecientes extends StatelessWidget {
                     Text(c.direccion),
                     if (c.dueno.isNotEmpty) Text(c.dueno, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: esquema.onSurfaceVariant)),
                   ]),
-                ),
+                ))),
               ),
           ]),
         ),

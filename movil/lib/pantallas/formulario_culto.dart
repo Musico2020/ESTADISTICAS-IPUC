@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -41,11 +43,30 @@ class _FormularioCultoState extends State<FormularioCulto> {
   bool _enviando = false;
   Map<String, String> _errores = {};
   List<CasaReciente> _casas = const [];
+  /// La casa reciente de donde salió el punto, hasta que se marque otro.
+  CasaReciente? _casaDelPunto;
+  /// El dueño que puso una casa reciente (no la persona).
+  String? _duenoDeCasa;
   int _vuelta = 0;
   // Sube cuando la persona cambia de casa, punto o zona: lo que responda tarde (GPS o dirección) se descarta.
   final _vigencia = ValueNotifier(0);
 
   bool get _corrigiendo => widget.registro != null;
+
+  /// Lo que se puede cambiar: si difiere de como se abrió, al salir se pregunta.
+  String _foto() => jsonEncode([
+        _zona, _fecha, _direccion.text, _dueno.text, _hermanos.text, _amigos.text, _ninos.text, _ofrenda.text, _observaciones.text,
+        _enfermos, _seOro, _ubicacion?.latitude, _ubicacion?.longitude, _precision,
+        for (final a in _asistentes) [a.tipo, a.nombre, a.telefono],
+      ]);
+
+  /// Se cambió la dirección de la casa elegida y el punto sigue siendo el de esa casa.
+  String? get _avisoCasa {
+    final casa = _casaDelPunto;
+    String igual(String t) => normalizar(t.trim()).replaceAll(RegExp(r'\s+'), ' ');
+    if (casa == null || igual(_direccion.text) == igual(casa.direccion)) return null;
+    return 'El punto es de ${casa.direccion}. Verifique que sea la casa.';
+  }
 
   /// Se calcula al pintar para que siga a la zona y al punto, vengan de donde vengan.
   String? get _aviso {
@@ -116,9 +137,15 @@ class _FormularioCultoState extends State<FormularioCulto> {
 
   void _elegirCasa(CasaReciente c) {
     _direccion.text = c.direccion;
-    _dueno.text = c.dueno;
+    // Una casa sin dueño no borra el que se escribió, pero sí el que había puesto otra casa.
+    if (c.dueno.isNotEmpty) {
+      _dueno.text = _duenoDeCasa = c.dueno;
+    } else if (_dueno.text == _duenoDeCasa) {
+      _dueno.clear();
+    }
     _vigencia.value++;
     setState(() {
+      _casaDelPunto = c;
       _ubicacion = c.punto;
       _precision = null;
       _errores = {..._errores}..remove('direccion')..remove('ubicacion');
@@ -139,6 +166,8 @@ class _FormularioCultoState extends State<FormularioCulto> {
       _asistentes.clear();
       _ubicacion = null;
       _precision = null;
+      _casaDelPunto = null;
+      _duenoDeCasa = null;
       _enfermos = _seOro = false;
       _errores = {};
       _vuelta++;
@@ -165,6 +194,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
     final zona = zonaDePunto(s.misZonas, p);
     if (s.eligeZona && zona != null) _cambiarZona(zona.id);
     setState(() {
+      _casaDelPunto = null;
       _ubicacion = p;
       _precision = precision;
       _errores = {..._errores}..remove('ubicacion');
@@ -280,6 +310,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
       textoGuardar: _corrigiendo ? 'Guardar corrección' : 'Guardar culto',
       enviando: _enviando,
       vuelta: _vuelta,
+      foto: _foto,
       guardar: _guardar,
       guardarOtro: _corrigiendo ? null : () => _guardar(otro: true),
       hijos: [
@@ -295,6 +326,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
         Seccion('La casa', [
           CasasRecientes(casas: _casas, elegida: _direccion.text, alElegir: _elegirCasa),
           Campo('Dirección de la casa', _direccion, foco: _focoDireccion, error: _errores['direccion'], ayuda: 'Ej: Calle 18B # 19-30', alCambiar: () => _quitar('direccion')),
+          if (_avisoCasa != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Aviso(_avisoCasa!, bien: false)),
           BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
           BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
           MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p, null); }, alto: 200),
