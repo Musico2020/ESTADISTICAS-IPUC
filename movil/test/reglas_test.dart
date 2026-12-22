@@ -56,6 +56,9 @@ void main() {
       }
       expect(telefonoValido('12'), isFalse);
     });
+    test('normalizar quita tildes y mayúsculas', () {
+      expect(normalizar('José MUÑOZ Ávila'), 'jose munoz avila');
+    });
   });
 
   group('validarCulto', () {

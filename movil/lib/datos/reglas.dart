@@ -54,6 +54,18 @@ int? pesos(String texto) {
 
 bool telefonoValido(String t) => RegExp(r'^(\+?57)?\d{7,10}$').hasMatch(t.replaceAll(RegExp(r'[\s()-]'), ''));
 
+/// Texto en minúsculas y sin tildes, para buscar y comparar nombres.
+String normalizar(String s) {
+  const con = 'áàäâãéèëêíìïîóòöôõúùüûñç', sin = 'aaaaaeeeeiiiiooooouuuunc';
+  final b = StringBuffer();
+  for (final r in s.toLowerCase().runes) {
+    final ch = String.fromCharCode(r);
+    final i = con.indexOf(ch);
+    b.write(i < 0 ? ch : sin[i]);
+  }
+  return b.toString();
+}
+
 String hoyIso() => DateTime.now().toIso8601String().substring(0, 10);
 bool fechaFutura(String f) => f.compareTo(hoyIso()) > 0;
 
