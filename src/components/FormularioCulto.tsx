@@ -17,6 +17,7 @@ import { FALLO_GUARDAR, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosCulto; cultoId?: string; conNombre?: { hermanos: number; amigos: number }; alGuardar: (id: string) => void };
 const entero = (t: string) => (/^\d+$/.test(t) ? +t : 0);
+const contar = (n: number, palabra: string) => `${n} ${palabra}${n === 1 ? "" : "s"}`;
 
 export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar }: Props) {
   const perfil = usePerfil();
@@ -45,8 +46,19 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     setD((a) => ({ ...a, lat, lon, precision_m: precision, zona_id: zonaFinal }));
     quitarError("ubicacion");
     if (zonaFinal) quitarError("zona_id");
-    const nombre = permitidas.find((z) => z.id === zonaFinal)?.nombre ?? "sus zonas";
-    setAvisoPunto(zona?.id === zonaFinal ? "" : `La ubicación queda fuera de ${nombre}. Verifique el punto en el mapa antes de guardar.`);
+    setAvisoPunto(avisoFuera(zonaFinal, lat, lon));
+  }
+
+  function avisoFuera(zonaId: string, lat: number, lon: number) {
+    if (zonaDePunto(permitidas, lat, lon)?.id === zonaId) return "";
+    const nombre = permitidas.find((z) => z.id === zonaId)?.nombre ?? "sus zonas";
+    return `La ubicación queda fuera de ${nombre}. Verifique el punto en el mapa antes de guardar.`;
+  }
+
+  // Al cambiar la zona a mano, el aviso se revisa contra la zona nueva.
+  function cambiarZona(zonaId: string) {
+    poner("zona_id", zonaId);
+    setAvisoPunto(zonaId && d.lat !== null && d.lon !== null ? avisoFuera(zonaId, d.lat, d.lon) : "");
   }
 
   function elegirCasa(c: CasaReciente) {
@@ -89,21 +101,21 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
         <Campo etiqueta="Fecha del culto" error={errores.fecha}>
           <input name="fecha" type="date" value={d.fecha} onChange={(e) => poner("fecha", e.target.value)} />
         </Campo>
-        <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir={puedeElegir} error={errores.zona_id} alCambiar={(z) => poner("zona_id", z)} />
+        <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir={puedeElegir} error={errores.zona_id} alCambiar={cambiarZona} />
       </LineaContexto>
 
       <section className="tarjeta pila">
         <h2>La casa</h2>
-        {!cultoId && <CasasRecientes zonaId={d.zona_id} vuelta={vuelta} elegida={d.direccion} alElegir={elegirCasa} />}
+        {!cultoId && <CasasRecientes zonaId={d.zona_id} elegida={d.direccion} alElegir={elegirCasa} />}
         <CampoDireccion etiqueta="Dirección de la casa" ayuda="Ej: Calle 18B # 19-30" valor={d.direccion} error={errores.direccion}
           alCambiar={(v) => poner("direccion", v)} alUbicar={(lat, lon) => ubicar(lat, lon, null)} />
-        <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} precision={d.precision_m} error={errores.ubicacion} aviso={avisoPunto} alUbicar={ubicar} />
+        <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} precision={d.precision_m} error={errores.ubicacion} aviso={avisoPunto} zonaId={d.zona_id} alUbicar={ubicar} />
       </section>
 
       <section className="tarjeta pila">
         <h2>Asistencia y ofrenda</h2>
         {conNombre && conNombre.hermanos + conNombre.amigos > 0 && (
-          <p className="tenue">En la lista hay {conNombre.hermanos} hermanos y {conNombre.amigos} amigos con nombre. Los nombres se corrigen desde la app.</p>
+          <p className="tenue">En la lista hay {contar(conNombre.hermanos, "hermano")} y {contar(conNombre.amigos, "amigo")} con nombre. Los nombres se corrigen desde la app.</p>
         )}
         <div>
           <ContadorFila nombre="hermanos_sin_nombre" etiqueta={conNombre?.hermanos ? "Hermanos sin nombre" : "Hermanos"} valor={d.hermanos_sin_nombre}

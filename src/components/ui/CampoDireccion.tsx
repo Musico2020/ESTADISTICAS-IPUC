@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MapPinned } from "lucide-react";
 import { Falta } from "./Controles";
 
@@ -14,6 +14,11 @@ type Props = {
 export default function CampoDireccion({ etiqueta, valor, error, ayuda, alCambiar, alUbicar }: Props) {
   const [buscando, setBuscando] = useState(false);
   const [mensaje, setMensaje] = useState<{ texto: string; bien: boolean } | null>(null);
+  // Si la dirección cambia desde fuera (una casa reciente), el mensaje anterior ya no corresponde.
+  const [visto, setVisto] = useState(valor);
+  if (visto !== valor) { setVisto(valor); setMensaje(null); }
+  const escrito = useRef(valor);
+  useEffect(() => { escrito.current = valor; }, [valor]);
 
   async function ubicar() {
     if (!valor.trim()) { setMensaje({ texto: "Escriba primero la dirección.", bien: false }); return; }
@@ -22,6 +27,8 @@ export default function CampoDireccion({ etiqueta, valor, error, ayuda, alCambia
     try {
       const r = await fetch(`/api/ubicar-direccion?texto=${encodeURIComponent(valor)}`);
       const datos = await r.json();
+      // Mientras se buscaba cambió la dirección: esta respuesta es de la anterior.
+      if (escrito.current !== valor) return;
       if (!r.ok) { setMensaje({ texto: datos.error ?? "No se pudo ubicar la dirección.", bien: false }); return; }
       alUbicar(datos.lat, datos.lon);
       setMensaje({ texto: `Ubicada en el mapa como «${datos.leida}». Revise que la casa marcada sea la correcta.`, bien: true });

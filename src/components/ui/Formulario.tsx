@@ -13,7 +13,9 @@ export function usePrimerError() {
     if (!falta) return;
     for (let d = falta.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     falta.scrollIntoView({ block: "center" });
-    falta.closest(".campo")?.querySelector<HTMLElement>("input, select, textarea")?.focus({ preventScroll: true });
+    // [data-foco] marca el control de una parte sin campo propio (la ubicación: el mapa trae sus propios input ocultos).
+    const campo = falta.closest(".campo");
+    (campo?.querySelector<HTMLElement>("[data-foco]") ?? campo?.querySelector<HTMLElement>("input, select, textarea"))?.focus({ preventScroll: true });
   }, [intento]);
   return { formulario, irAlError: () => setIntento((n) => n + 1) };
 }

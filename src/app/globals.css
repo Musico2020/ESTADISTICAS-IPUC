@@ -680,6 +680,18 @@ td.numero { font-weight: 700; }
 }
 /* El foco con teclado se ve en el número del contador y en las casas recientes (que no lo recorte el desplazamiento). */
 .campo .contador input:focus-visible { border-color: var(--azul); }
+.campo:has(.error) .contador input { border-color: var(--peligro); }
+/* Al recorrer el formulario con el teclado, el campo no queda detrás de la barra de guardar ni de la barra superior. */
+html:has(.barra-guardar) { scroll-padding: 68px 0 204px; }
+html:has(.barra-guardar .aviso) { scroll-padding-bottom: 300px; }
+@media (min-width: 621px) {
+  html:has(.barra-guardar) { scroll-padding-bottom: 172px; }
+  html:has(.barra-guardar .aviso) { scroll-padding-bottom: 240px; }
+}
+@media (min-width: 960px) {
+  html:has(.barra-guardar) { scroll-padding: 12px 0 108px; }
+  html:has(.barra-guardar .aviso) { scroll-padding-bottom: 172px; }
+}
 .recientes > div { padding: 5px; margin: 0 -5px; }
 .formulario > .exito-box { color: var(--texto); }
 @media (max-width: 959px) { .sino button { min-height: 48px; } }

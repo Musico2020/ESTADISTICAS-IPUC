@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { casasRecientes, type CasaReciente } from "@/lib/culto/recientes";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 
-/** Casas donde ya hubo culto en la zona: tocar una llena dirección, dueño y punto. [vuelta] la recarga. */
-export default function CasasRecientes({ zonaId, vuelta, elegida, alElegir }: {
-  zonaId: string; vuelta: number; elegida: string; alElegir: (c: CasaReciente) => void;
+/** Casas donde ya hubo culto en la zona: tocar una llena dirección, dueño y punto. */
+export default function CasasRecientes({ zonaId, elegida, alElegir }: {
+  zonaId: string; elegida: string; alElegir: (c: CasaReciente) => void;
 }) {
   const [r, setR] = useState<{ zona: string; casas: CasaReciente[] }>({ zona: "", casas: [] });
   useEffect(() => {
@@ -15,7 +15,7 @@ export default function CasasRecientes({ zonaId, vuelta, elegida, alElegir }: {
       .order("fecha", { ascending: false }).limit(200)
       .then(({ data }) => { if (vigente) setR({ zona: zonaId, casas: casasRecientes(data ?? []) }); });
     return () => { vigente = false; };
-  }, [zonaId, vuelta]);
+  }, [zonaId]);
   // Sin conexión o sin cultos anteriores no se muestra nada: la dirección se escribe igual.
   if (r.zona !== zonaId || r.casas.length === 0) return null;
   return (
