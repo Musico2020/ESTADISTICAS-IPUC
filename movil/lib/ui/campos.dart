@@ -141,7 +141,7 @@ class SiNo extends StatelessWidget {
                 color: activo ? color.withValues(alpha: 0.12) : Theme.of(context).colorScheme.surface,
                 border: Border.all(color: activo ? color : const Color(0xFFCFD5E3), width: activo ? 2 : 1.5),
               ),
-              child: Text(texto, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: activo ? color : const Color(0xFF64708A))),
+              child: Text(texto, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: activo ? color : Theme.of(context).colorScheme.onSurfaceVariant)),
             ),
           ),
         ),
@@ -209,7 +209,7 @@ class Seccion extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(titulo, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
-                if (detalle != null) Text(detalle!, style: const TextStyle(fontSize: 12.5, color: Color(0xFF64708A))),
+                if (detalle != null) Text(detalle!, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ]),
             ),
           ]),
@@ -339,7 +339,7 @@ class BotonUbicacion extends StatelessWidget {
         if (ubicacion != null)
           Aviso('Ubicada: ${ubicacion!.latitude.toStringAsFixed(5)}, ${ubicacion!.longitude.toStringAsFixed(5)}${precision == null ? '' : ' · ±$precision m'}')
         else
-          const Padding(padding: EdgeInsets.only(top: 8), child: Text('Estando en la casa, toque el botón. También puede tocar el mapa para marcar el punto.', style: TextStyle(color: Color(0xFF64708A)))),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Estando en la casa, toque el botón. También puede tocar el mapa para marcar el punto.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
         const SizedBox(height: 10),
       ]);

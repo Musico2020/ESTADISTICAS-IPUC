@@ -149,7 +149,7 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
             ),
             const SizedBox(height: 6),
             Row(children: [
-              const Icon(Icons.date_range, size: 18, color: Colores.tenue),
+              Icon(Icons.date_range, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(width: 6),
               DropdownButton<Periodo>(
                 value: _periodo,

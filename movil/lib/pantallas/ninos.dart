@@ -47,12 +47,12 @@ class _PantallaNinosState extends State<PantallaNinos> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 140, child: Text(k, style: const TextStyle(color: Colores.tenue, fontWeight: FontWeight.w600))),
+                SizedBox(width: 140, child: Text(k, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600))),
                 Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
               ]),
             ),
           const SizedBox(height: 8),
-          const Text('La ficha se corrige en el sitio web, en BIS niños.', style: TextStyle(color: Colores.tenue, fontSize: 12.5)),
+          Text('La ficha se corrige en el sitio web, en BIS niños.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
         ]),
       ),
     );
@@ -95,7 +95,7 @@ class _PantallaNinosState extends State<PantallaNinos> {
                   child: ListTile(
                     onTap: () => _verFicha(n),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    leading: CircleAvatar(backgroundColor: Colores.vis.withValues(alpha: 0.15), child: Text(_iniciales(n['nombre'] as String), style: const TextStyle(color: Colores.vis, fontWeight: FontWeight.w800))),
+                    leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.secondaryContainer, child: Text(_iniciales(n['nombre'] as String), style: TextStyle(color: Theme.of(context).colorScheme.onSecondaryContainer, fontWeight: FontWeight.w800))),
                     title: Text(n['nombre'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text([
                       '${n['edad']} años',
@@ -130,7 +130,7 @@ class _Cifra extends StatelessWidget {
           decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
           child: Column(children: [
             Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
-            Text(texto, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colores.tenue)),
+            Text(texto, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
       );

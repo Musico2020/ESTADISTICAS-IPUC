@@ -82,9 +82,9 @@ class _MapaConCasaState extends State<MapaConCasa> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [
-              const Icon(Icons.home, size: 16, color: Color(0xFF64708A)),
+              Icon(Icons.home, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(width: 6),
-              Expanded(child: Text(_textoFuente[_fuente] ?? '', style: const TextStyle(color: Color(0xFF64708A), fontSize: 13))),
+              Expanded(child: Text(_textoFuente[_fuente] ?? '', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13))),
             ]),
           ),
       ]);

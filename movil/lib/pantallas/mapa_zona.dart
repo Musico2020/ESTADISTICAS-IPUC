@@ -137,7 +137,7 @@ class _PantallaMapaState extends State<PantallaMapa> {
               const _Leyenda(Colores.amigos, 'Casa de amigo', cuadro: true),
             ]),
             const SizedBox(height: 4),
-            const Text('Acérquese con dos dedos para ver el cuadrito de cada casa.', style: TextStyle(fontSize: 12, color: Color(0xFF64708A))),
+            Text('Acérquese con dos dedos para ver el cuadrito de cada casa.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
         Expanded(

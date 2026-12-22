@@ -49,6 +49,14 @@ ThemeData temaIpuc({Color? acento, Brightness brillo = Brightness.light}) {
     onSecondaryContainer: oscuro ? const Color(0xFFEEF2FB) : Colores.azul,
     surface: superficie,
     onSurface: texto,
+    onSurfaceVariant: oscuro ? Colores.nocheTexto : Colores.tenue,
+    // Hojas, diálogos, menús y calendarios del color de las tarjetas, sin el tinte lila de Material.
+    surfaceTint: Colors.transparent,
+    surfaceContainerLowest: superficie,
+    surfaceContainerLow: superficie,
+    surfaceContainer: superficie,
+    surfaceContainerHigh: superficie,
+    surfaceContainerHighest: oscuro ? const Color(0xFF1C2A5A) : Colores.suave,
     error: oscuro ? const Color(0xFFF87171) : Colores.peligro,
   );
   final forma = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));

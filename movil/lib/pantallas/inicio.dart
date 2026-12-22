@@ -86,7 +86,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                   decoration: BoxDecoration(color: Colores.navy2, borderRadius: BorderRadius.circular(99)),
-                  child: Text('${etiquetaRol[p.rol]}, $alcance', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  child: Text('${etiquetaRol[p.rol]}${alcance.isEmpty ? '' : ', $alcance'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
                 ),
               ]),
             ),
@@ -139,9 +139,6 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 }
 
-/// Gris del texto secundario sobre una tarjeta, en modo claro u oscuro.
-Color _gris(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? Colores.nocheTexto : Colores.tenue;
-
 class _Dato extends StatelessWidget {
   const _Dato(this.valor, this.texto, this.color);
   final String valor;
@@ -151,7 +148,7 @@ class _Dato extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
         child: Column(children: [
           Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
-          Text(texto, style: TextStyle(fontSize: 12, color: _gris(context), fontWeight: FontWeight.w600)),
+          Text(texto, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
         ]),
       );
 }
@@ -176,7 +173,7 @@ class _Mosaico extends StatelessWidget {
                   Icon(icono, color: Theme.of(context).colorScheme.primary, size: 28),
                   const SizedBox(height: 14),
                   Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  Text(detalle, style: TextStyle(color: _gris(context), fontSize: 12.5)),
+                  Text(detalle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
                 ]),
               ),
             ),

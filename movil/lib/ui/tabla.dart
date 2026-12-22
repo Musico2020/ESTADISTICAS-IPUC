@@ -95,7 +95,7 @@ class _TablaRegistrosState extends State<TablaRegistros> {
               ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
                   Padding(
                     padding: const EdgeInsets.all(32),
-                    child: Text(widget.vacio, textAlign: TextAlign.center, style: const TextStyle(color: Colores.tenue)),
+                    child: Text(widget.vacio, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ),
                 ])
               : ListView.separated(
@@ -129,7 +129,7 @@ class _TablaRegistrosState extends State<TablaRegistros> {
         children: [
           Text(lineas.first, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
           if (lineas.length > 1)
-            Text(lineas[1], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colores.tenue)),
+            Text(lineas[1], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
       );
 }
@@ -143,7 +143,7 @@ class FalloCarga extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.wifi_off, size: 40, color: Colores.tenue),
+            Icon(Icons.wifi_off, size: 40, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 12),
             const Text('No se pudieron cargar los registros. Revise el internet.', textAlign: TextAlign.center),
             const SizedBox(height: 12),

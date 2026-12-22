@@ -7,7 +7,6 @@ import '../datos/reglas.dart';
 import '../ui/campos.dart';
 import '../ui/mapa_base.dart';
 import '../ui/tabla.dart';
-import '../ui/tema.dart';
 import 'formulario_culto.dart';
 import 'formulario_hogar.dart';
 import 'formulario_persona.dart';
@@ -239,7 +238,7 @@ class _Dato extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 130, child: Text(etiqueta, style: const TextStyle(color: Colores.tenue, fontSize: 13))),
+          SizedBox(width: 130, child: Text(etiqueta, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13))),
           Expanded(child: Text(valor, style: const TextStyle(fontWeight: FontWeight.w600))),
         ]),
       );

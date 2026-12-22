@@ -18,7 +18,8 @@ final opcionesRegistro = <OpcionRegistro>[
 ];
 
 /// Pregunta qué se va a registrar y abre su formulario. Termina cuando se cierra el formulario.
-Future<void> abrirRegistrar(BuildContext context, Sesion sesion) async {
+/// Devuelve false si se cerró la pregunta sin elegir nada.
+Future<bool> abrirRegistrar(BuildContext context, Sesion sesion) async {
   final elegida = await showModalBottomSheet<OpcionRegistro>(
     context: context,
     showDragHandle: true,
@@ -41,6 +42,7 @@ Future<void> abrirRegistrar(BuildContext context, Sesion sesion) async {
       ]),
     ),
   );
-  if (elegida == null || !context.mounted) return;
+  if (elegida == null || !context.mounted) return false;
   await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => elegida.pantalla(sesion)));
+  return true;
 }

@@ -24,8 +24,8 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
   final _visitadas = <int>{0};
 
   Future<void> _registrar() async {
-    await abrirRegistrar(context, widget.sesion);
-    if (mounted) setState(() => _vuelta++);
+    final abrio = await abrirRegistrar(context, widget.sesion);
+    if (abrio && mounted) setState(() => _vuelta++);
   }
 
   @override
@@ -61,7 +61,16 @@ class BarraPrincipal extends StatelessWidget {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Mapa'),
           NavigationDestination(
-            icon: CircleAvatar(radius: 20, backgroundColor: Colores.oro, child: Icon(Icons.add, color: Colores.oroTexto, size: 26)),
+            // El círculo sobresale hacia arriba: ocupa el alto de un ícono normal para que su etiqueta no baje.
+            icon: SizedBox(
+              width: 40,
+              height: 32,
+              child: OverflowBox(
+                maxHeight: 40,
+                alignment: Alignment.bottomCenter,
+                child: CircleAvatar(radius: 20, backgroundColor: Colores.oro, child: Icon(Icons.add, color: Colores.oroTexto, size: 26)),
+              ),
+            ),
             label: 'Registrar',
           ),
           NavigationDestination(icon: Icon(Icons.table_rows_outlined), selectedIcon: Icon(Icons.table_rows), label: 'Registros'),
