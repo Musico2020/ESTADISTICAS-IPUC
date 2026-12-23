@@ -11,7 +11,7 @@ import { hayCambios, saleDeAqui } from "@/lib/salida";
  *    formulario, en la misma dirección, y ahí se pregunta. Antes de ir a otra parte la guarda se quita.
  */
 
-type Entrada = { index: number; key: string };
+type Entrada = { index: number; key: string; sameDocument: boolean };
 type Navegador = Window & { navigation?: { currentEntry?: Entrada; entries(): Entrada[] } };
 
 const nav = () => (window as Navegador).navigation;
@@ -19,6 +19,8 @@ const nav = () => (window as Navegador).navigation;
 const clave = () => nav()?.currentEntry?.key;
 /** La clave de la entrada que está a tantos pasos de aquí. */
 const claveA = (pasos: number) => { const i = nav()?.currentEntry?.index; return i === undefined ? undefined : nav()!.entries()[i + pasos]?.key; };
+/** Un Atrás más desde aquí no saldría del documento. */
+const atrasSigueAqui = () => { const i = nav()?.currentEntry?.index; return i !== undefined && !!nav()!.entries()[i - 1]?.sameDocument; };
 /** Cuántos pasos hay de aquí a la entrada de esa clave; undefined si no se puede saber. */
 function pasosA(destino?: string) {
   const i = destino === undefined ? -1 : nav()!.entries().findIndex((e) => e.key === destino);
@@ -151,8 +153,9 @@ function alMoverse(e: PopStateEvent) {
     if (conRaton) devolverCursor();
     // Con la pregunta abierta, otro Atrás la cierra con «no» y sigue su camino. El regreso se pide un instante después,
     // cuando ese ya llegó: pedido antes, el navegador lo toma como «Detener» y corta el guardado que esté en camino.
+    // Salvo que ese otro Atrás salga del documento (se abrió desde un marcador): ahí solo «Detener» lo frena.
     // Ese otro Atrás pudo mover la página a la altura de la lista.
-    void viajar(salto, 50).then(() => { if (window.scrollY !== altura) window.scrollTo(0, altura); });
+    void viajar(salto, atrasSigueAqui() ? 50 : 0).then(() => { if (window.scrollY !== altura) window.scrollTo(0, altura); });
     return;
   }
   guarda = null;

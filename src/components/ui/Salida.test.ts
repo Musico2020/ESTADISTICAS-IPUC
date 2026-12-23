@@ -40,9 +40,10 @@ type Respuesta = boolean | (() => boolean);
  * Una pestaña como la de Chromium: los movimientos del historial llegan después, un movimiento pedido mientras hay
  * otro pendiente se cuenta desde ese, y uno que vuelve a donde ya se está es un «Detener»: corta las peticiones de la
  * página (se cuentan en [cortes]). Con [limite] bota las entradas viejas y los índices bajan justo después de
- * pushState. Sin [conNavigation] es un navegador sin la Navigation API.
+ * pushState. Sin [conNavigation] es un navegador sin la Navigation API. Las primeras [otros] entradas son de otro
+ * documento: llegar a una tarda más, no hay popstate y un «Detener» la cancela.
  */
-async function pestana(rutas: string[], { limite = 0, conNavigation = true } = {}) {
+async function pestana(rutas: string[], { limite = 0, conNavigation = true, otros = 0 } = {}) {
   const absoluta = (u: string) => new URL(u, "http://x.co").href;
   let claves = 0;
   const entrada = (u: string, state: Record<string, unknown>) => ({ url: absoluta(u), state, key: "k" + claves++ });
@@ -50,7 +51,7 @@ async function pestana(rutas: string[], { limite = 0, conNavigation = true } = {
   let aqui = historial.length - 1, pendiente: number | null = null;
   const oyentes: Record<string, Oyente[]> = {};
   const respuestas: Respuesta[] = [];
-  let perder = 0;
+  let perder = 0, cargando: ReturnType<typeof setTimeout> | undefined;
   const t = { preguntas: 0, cortes: 0, router: historial[aqui].url, documentos: [] as string[], foco: null as unknown };
 
   function emitir(tipo: string, datos: Record<string, unknown> = {}) {
@@ -64,8 +65,10 @@ async function pestana(rutas: string[], { limite = 0, conNavigation = true } = {
     if (pasos === 0) throw new Error("go(0) recarga la página");
     const destino = (pendiente ?? aqui) + pasos;
     if (destino < 0 || destino >= historial.length) return;
+    clearTimeout(cargando);
     if (destino === aqui) { pendiente = null; t.cortes++; return; }
     pendiente = destino;
+    if (destino < otros) { cargando = setTimeout(() => { t.documentos.push(historial[destino].url); }, 10); return; }
     setTimeout(() => { aqui = destino; pendiente = null; emitir("popstate", { state: historial[aqui].state }); }, 1);
   }
   const history = {
@@ -83,7 +86,7 @@ async function pestana(rutas: string[], { limite = 0, conNavigation = true } = {
     history,
     ...(conNavigation ? { navigation: {
       get currentEntry() { return { index: aqui, key: historial[aqui].key }; },
-      entries: () => historial.map((x, index) => ({ index, key: x.key })),
+      entries: () => historial.map((x, index) => ({ index, key: x.key, sameDocument: index >= otros })),
     } } : {}),
     location: { get href() { return historial[aqui].url; }, get pathname() { return new URL(historial[aqui].url).pathname; }, assign: descargar, replace: descargar },
     addEventListener: (tipo: string, o: Oyente) => { (oyentes[tipo] ??= []).push(o); },
@@ -415,5 +418,17 @@ describe("salir sin guardar: aceptar y seguir en el mismo formulario", () => {
     expect(t.recargaPide()).toBe(true);
     t.enlace("/casos"); await t.correr();
     expect([t.preguntas, t.pantalla()]).toEqual([2, "/nuevo"]);
+  });
+});
+
+describe("salir sin guardar: formulario abierto desde un marcador", () => {
+  it("dos Atrás seguidos, el segundo a otro documento: se queda y se puede guardar", async () => {
+    const t = await pestana(["/mapa", "/nuevo"], { otros: 1 });
+    const f = t.formulario(); f.escribir("Ana");
+    t.responder(() => { t.atras(); return false; });
+    t.atras(); await t.correr();
+    expect([t.documentos, t.direccion(), t.pantalla()]).toEqual([[], "/nuevo", "/nuevo"]);
+    f.responde(); await t.correr();
+    expect([f.guardados.mock.calls.length, t.pantalla()]).toEqual([1, "/ficha/7"]);
   });
 });
