@@ -91,7 +91,22 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Zona 1').last);
     await t.pumpAndSettle();
+    const zonaVacia = 'No hay cultos registrados en esta zona en este período.';
+    expect(find.text(zonaVacia), findsOneWidget);
+    expect(find.text(sinCoincidencias), findsNothing);
+    // Buscar dentro de la zona sí es una búsqueda sin resultados; unos espacios no.
+    await t.enterText(find.byType(TextField), 'nadie');
+    await t.pump();
     expect(find.text(sinCoincidencias), findsOneWidget);
+    await t.enterText(find.byType(TextField), '   ');
+    await t.pump();
+    expect(find.text(zonaVacia), findsOneWidget);
+    await t.enterText(find.byType(TextField), '');
+    await t.ensureVisible(find.text('Evangelismo'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Evangelismo'));
+    await t.pumpAndSettle();
+    expect(find.text('No hay jornadas registradas en esta zona en este período.'), findsOneWidget);
   });
 
   testWidgets('Registros: sin búsqueda ni filtro, el texto de la sección', (t) async {

@@ -10,12 +10,14 @@ typedef Fila = Map<String, dynamic>;
 /// Una columna de la tabla: título, ancho relativo, si es numérica (va a la derecha),
 /// el texto de sus líneas (una o dos) y la clave para ordenar.
 class Columna {
-  const Columna(this.titulo, {required this.lineas, required this.orden, this.ancho = 1, this.numero = false, this.fecha = false});
+  const Columna(this.titulo, {required this.lineas, required this.orden, this.ancho = 1, this.numero = false, this.fecha = false, this.situacion = false});
   final String titulo;
   final int ancho;
   final bool numero;
   /// Columna de fecha: ancho fijo según la letra, sin repartir, para que la fecha se vea entera.
   final bool fecha;
+  /// Sus símbolos de [situacion] se muestran como íconos; en las demás columnas son parte del texto.
+  final bool situacion;
   final List<String> Function(Fila) lineas;
   final Comparable<dynamic> Function(Fila) orden;
 }
@@ -165,7 +167,7 @@ final _amigos = ConfigSeccion(
     _registrado(),
     Columna('Nombre / zona', ancho: 5, lineas: (f) => [f['nombre'] as String, zonaDe(f)], orden: (f) => normalizar(f['nombre'] as String)),
     Columna('Edad', ancho: 2, numero: true, lineas: (f) => [f['edad'] == null ? '-' : '${f['edad']}'], orden: (f) => aEntero(f['edad'])),
-    Columna('Situación', ancho: 3, lineas: (f) => [situacion(f)],
+    Columna('Situación', ancho: 3, situacion: true, lineas: (f) => [situacion(f)],
         orden: (f) => [f['entrego_vida'], f['pide_oracion'], f['enfermo']].where((v) => v == true).length),
   ],
   textoBusqueda: (f) => f['nombre'] as String,

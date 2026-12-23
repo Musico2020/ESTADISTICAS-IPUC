@@ -187,7 +187,11 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
                       filas: filas,
                       totales: c.totales(filas),
                       // Con búsqueda o zona elegida, que no salga nada no quiere decir que el período esté vacío.
-                      vacio: _buscar.text.trim().isNotEmpty || _zona != null ? sinCoincidencias : c.vacio,
+                      vacio: _buscar.text.trim().isNotEmpty
+                          ? sinCoincidencias
+                          : _zona == null
+                              ? c.vacio
+                              : c.vacio.replaceFirst('en este período', 'en esta zona en este período'),
                       alTocar: _abrir,
                       alRecargar: _cargar,
                     ),

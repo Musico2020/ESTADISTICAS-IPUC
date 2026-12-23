@@ -163,7 +163,7 @@ class _TablaRegistrosState extends State<TablaRegistros> {
     Widget texto(String t, TextStyle estilo) => _angosta(c)
         ? _entero(c.numero, Text(c.numero ? t : _porPalabras(t), style: estilo))
         : Text(t, maxLines: 2, overflow: TextOverflow.ellipsis, style: estilo);
-    final situaciones = [for (final s in lineas.first.split(' ')) if (_situaciones[s] != null) _situaciones[s]!];
+    final situaciones = [if (c.situacion) for (final s in lineas.first.split(' ')) if (_situaciones[s] != null) _situaciones[s]!];
     // La situación del amigo se ve con íconos: hay celulares sin letra para esos símbolos.
     if (situaciones.isNotEmpty) {
       final primario = Theme.of(context).colorScheme.primary;

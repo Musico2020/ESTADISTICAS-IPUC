@@ -187,4 +187,18 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Se entregó a Cristo')), findsOneWidget);
     semantica.dispose();
   });
+
+  testWidgets('un nombre con símbolos se ve completo: solo la columna Situación usa íconos', (t) async {
+    await angosto(t, configDe(SeccionRegistro.amigos).columnas, [
+      {...registros[SeccionRegistro.amigos]!, 'nombre': 'María ✝', 'entrego_vida': false, 'enfermo': false},
+    ]);
+    expect(find.text('María ✝'), findsOneWidget);
+    expect(find.byIcon(Icons.volunteer_activism), findsOneWidget);
+    expect(find.byIcon(Icons.favorite), findsNothing);
+    await angosto(t, configDe(SeccionRegistro.bis).columnas, [
+      {...registros[SeccionRegistro.bis]!, 'familia': 'Familia 🙏'},
+    ]);
+    expect(find.text('Familia 🙏'), findsOneWidget);
+    expect(find.byIcon(Icons.volunteer_activism), findsNothing);
+  });
 }
