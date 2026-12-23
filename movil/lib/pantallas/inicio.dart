@@ -27,8 +27,10 @@ class _Resumen {
 }
 
 class PantallaInicio extends StatefulWidget {
-  const PantallaInicio({super.key, required this.sesion});
+  const PantallaInicio({super.key, required this.sesion, this.alRegistrar});
   final Sesion sesion;
+  /// Al volver de un formulario abierto desde las tarjetas.
+  final VoidCallback? alRegistrar;
   @override
   State<PantallaInicio> createState() => _PantallaInicioState();
 }
@@ -131,7 +133,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       for (final (n, o) in opcionesRegistro.sublist(i, i + 2).indexed) ...[
                         if (n > 0) const SizedBox(width: 12),
-                        _Mosaico(o.icono, o.titulo, o.detalle, () => _ir(o.pantalla(s))),
+                        _Mosaico(o.icono, o.titulo, o.detalle, () async {
+                          await _ir(o.pantalla(s));
+                          if (mounted) widget.alRegistrar?.call();
+                        }),
                       ],
                     ]),
                   ),

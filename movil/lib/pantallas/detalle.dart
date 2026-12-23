@@ -34,6 +34,8 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
   Fila? _r;
   bool _cargado = false;
   bool _error = false;
+  // Descarta las respuestas de cargas anteriores: una de antes de corregir traería los datos viejos.
+  int _pedido = 0;
 
   @override
   void initState() {
@@ -42,11 +44,12 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
   }
 
   Future<void> _cargar() async {
+    final pedido = ++_pedido;
     try {
       final r = await widget.sesion.repo.registro(widget.seccion, widget.id);
-      if (mounted) setState(() { _r = r; _cargado = true; _error = false; });
+      if (mounted && pedido == _pedido) setState(() { _r = r; _cargado = true; _error = false; });
     } catch (_) {
-      if (mounted) setState(() { _cargado = true; _error = true; });
+      if (mounted && pedido == _pedido) setState(() { _cargado = true; _error = true; });
     }
   }
 
@@ -80,8 +83,11 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
       SeccionRegistro.amigos => FormularioPersona(sesion: s, registro: r),
       SeccionRegistro.evangelismo => FormularioReporte(sesion: s, registro: r),
     };
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => formulario));
-    if (mounted) _cargar();
+    final corregido = await Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => formulario));
+    if (!mounted) return;
+    // Lo que se ve ya es viejo: corregir otra vez desde ahí borraría lo recién guardado.
+    if (corregido == true) setState(() => _cargado = false);
+    _cargar();
   }
 
   List<Widget> _encabezado(Fila r) => [
