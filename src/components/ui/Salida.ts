@@ -11,15 +11,27 @@ import { hayCambios, saleDeAqui } from "@/lib/salida";
  *    formulario, en la misma dirección, y ahí se pregunta. Antes de ir a otra parte la guarda se quita.
  */
 
-type Navegador = Window & { navigation?: { currentEntry?: { index: number } } };
+type Entrada = { index: number; key: string };
+type Navegador = Window & { navigation?: { currentEntry?: Entrada; entries(): Entrada[] } };
 
-const posicion = () => (window as Navegador).navigation?.currentEntry?.index;
+const nav = () => (window as Navegador).navigation;
+/** La clave de la entrada actual. El índice no sirve para recordarla: baja cuando el navegador bota las más viejas. */
+const clave = () => nav()?.currentEntry?.key;
+/** La clave de la entrada que está a tantos pasos de aquí. */
+const claveA = (pasos: number) => { const i = nav()?.currentEntry?.index; return i === undefined ? undefined : nav()!.entries()[i + pasos]?.key; };
+/** Cuántos pasos hay de aquí a la entrada de esa clave; undefined si no se puede saber. */
+function pasosA(destino?: string) {
+  const i = destino === undefined ? -1 : nav()!.entries().findIndex((e) => e.key === destino);
+  return i < 0 ? undefined : i - nav()!.currentEntry!.index;
+}
 
 let sucio: (() => boolean) | null = null;
-/** Dirección e índice de la guarda mientras se está en ella. */
-let guarda: { url: string; indice?: number } | null = null;
+/** Dirección y clave de la guarda mientras se está en ella. */
+let guarda: { url: string; clave?: string } | null = null;
 /** Movimiento del historial que pedimos y que el router no debe ver. */
-let viaje: { destino?: number; fin: Promise<void>; llegar: () => void } | null = null;
+let viaje: { destino?: string; pasos: number; pedido: boolean; fin: Promise<void>; llegar: () => void } | null = null;
+/** El Atrás ya consentido, mientras el navegador no lo cumple. */
+let saliendo: Promise<void> | null = null;
 /** Dónde estaba el cursor antes del último toque del ratón o del dedo. */
 let antes: HTMLElement | null = null;
 /** El último toque fue el botón Atrás del ratón: le quita el cursor al campo. */
@@ -30,9 +42,9 @@ let conRaton = false;
  * La dirección sola no sirve: la entrada del formulario tiene la misma.
  */
 const enGuarda = () => !!window.history.state?.__salida
-  || (guarda?.indice !== undefined && guarda.indice === posicion() && guarda.url === window.location.href);
+  || (guarda?.clave !== undefined && guarda.clave === clave() && guarda.url === window.location.href);
 
-const marcarGuarda = () => { guarda = { url: window.location.href, indice: posicion() }; };
+const marcarGuarda = () => { guarda = { url: window.location.href, clave: clave() }; };
 
 function preguntar() {
   if (!sucio?.()) return true;
@@ -59,13 +71,28 @@ function ponerGuarda() {
 
 const soltarDesplazamiento = () => setTimeout(() => { window.history.scrollRestoration = "auto"; }, 100);
 
-/** Se mueve por el historial a escondidas del router. */
-function viajar(pasos: number) {
-  const aqui = posicion();
-  let llegar = () => {};
-  const fin = new Promise<void>((listo) => { llegar = listo; });
-  viaje = { destino: aqui === undefined ? undefined : aqui + pasos, fin, llegar };
-  window.history.go(pasos);
+/**
+ * Pide lo que falte del viaje. El navegador puede botar un movimiento sin avisar: se pide otra vez y, si tampoco
+ * llega, se sigue desde donde se esté.
+ */
+function pedir(este: NonNullable<typeof viaje>, intentos: number) {
+  if (viaje !== este) return;
+  const faltan = pasosA(este.destino) ?? este.pasos;
+  // go(0) recargaría la página.
+  if (!faltan || !intentos) { este.llegar(); return; }
+  este.pedido = true;
+  window.history.go(faltan);
+  setTimeout(() => pedir(este, intentos - 1), 600);
+}
+
+/** Se mueve por el historial a escondidas del router, ya o dentro de [demora] milisegundos. */
+function viajar(pasos: number, demora = 0) {
+  let listo = () => {};
+  const fin = new Promise<void>((ok) => { listo = ok; });
+  const este = { destino: claveA(pasos), pasos, pedido: false, fin, llegar: () => { viaje = null; listo(); } };
+  viaje = este;
+  if (demora) setTimeout(() => pedir(este, 2), demora);
+  else pedir(este, 2);
   return fin;
 }
 
@@ -80,35 +107,35 @@ function quitarGuarda(): Promise<void> {
 
 /** Atrás de verdad, ya consentido. Si no hay a dónde volver (se abrió directo en el formulario) va al inicio. */
 function irAtras() {
-  let salio = false;
-  const marcar = () => { salio = true; };
-  window.addEventListener("popstate", marcar, { once: true });
-  window.addEventListener("beforeunload", marcar, { once: true });
-  window.history.back();
-  setTimeout(() => {
-    window.removeEventListener("popstate", marcar);
-    window.removeEventListener("beforeunload", marcar);
-    if (!salio) window.location.replace("/mapa");
-  }, 600);
+  saliendo = new Promise((listo) => {
+    let salio = false;
+    const fin = () => { saliendo = null; listo(); };
+    const movido = () => { salio = true; fin(); };
+    const descargando = () => { salio = true; };
+    window.addEventListener("popstate", movido, { once: true });
+    window.addEventListener("beforeunload", descargando, { once: true });
+    window.history.back();
+    setTimeout(() => {
+      window.removeEventListener("popstate", movido);
+      window.removeEventListener("beforeunload", descargando);
+      if (!salio) window.location.replace("/mapa");
+      fin();
+    }, 600);
+  });
 }
 
 function alMoverse(e: PopStateEvent) {
   if (viaje) {
     e.stopImmediatePropagation();
-    const aqui = posicion();
-    // Con la pregunta abierta, otro Atrás la cierra con «no» y sigue su camino: se vuelve a pedir el nuestro.
-    if (viaje.destino !== undefined && aqui !== undefined && aqui !== viaje.destino) {
-      window.history.go(viaje.destino - aqui);
-      return;
-    }
-    const { llegar } = viaje;
-    viaje = null;
-    llegar();
+    // Otro Atrás llegó antes de pedir el regreso: se pide desde donde haya quedado.
+    if (!viaje.pedido) return;
+    const faltan = pasosA(viaje.destino);
+    if (faltan) window.history.go(faltan);
+    else viaje.llegar();
     return;
   }
   if (!guarda) return;
-  const actual = posicion();
-  const salto = guarda.indice !== undefined && actual !== undefined ? guarda.indice - actual : 1;
+  const salto = pasosA(guarda.clave) ?? 1;
   // La entrada justo debajo de la guarda es la del propio formulario.
   const enElFormulario = salto === 1 && window.location.href === guarda.url;
   if (!sucio?.()) {
@@ -118,10 +145,14 @@ function alMoverse(e: PopStateEvent) {
     if (enElFormulario) { e.stopImmediatePropagation(); window.history.back(); }
     return;
   }
+  const altura = window.scrollY;
   if (!preguntar()) {
     e.stopImmediatePropagation();
     if (conRaton) devolverCursor();
-    void viajar(salto);
+    // Con la pregunta abierta, otro Atrás la cierra con «no» y sigue su camino. El regreso se pide un instante después,
+    // cuando ese ya llegó: pedido antes, el navegador lo toma como «Detener» y corta el guardado que esté en camino.
+    // Ese otro Atrás pudo mover la página a la altura de la lista.
+    void viajar(salto, 50).then(() => { if (window.scrollY !== altura) window.scrollTo(0, altura); });
     return;
   }
   guarda = null;
@@ -140,7 +171,7 @@ function alTocar(e: MouseEvent) {
     devolverCursor();
     return;
   }
-  if (!enGuarda()) return;
+  if (!enGuarda() && !viaje) return;
   e.preventDefault();
   e.stopPropagation();
   // Primero se quita la guarda y después se repite el clic, para que Link navegue como siempre.
@@ -188,6 +219,7 @@ export function useSalida<T>(datos: T) {
   const actual = useRef(cambios);
   const propio = useRef<() => boolean>(null);
   const ruta = useRef("");
+  const huella = JSON.stringify(datos);
 
   useEffect(() => {
     ruta.current = window.location.pathname;
@@ -202,15 +234,22 @@ export function useSalida<T>(datos: T) {
 
   useEffect(() => {
     actual.current = cambios;
-    if (cambios) ponerGuarda();
-  }, [cambios]);
+    // Con cada cambio, no solo el primero: si se aceptó salir y el formulario sigue ahí, se vuelve a proteger.
+    if (!cambios) return;
+    sucio = propio.current;
+    // Con un movimiento en camino no se toca el historial: pushState lo cancelaría.
+    if (!viaje && !saliendo) ponerGuarda();
+  }, [cambios, huella]);
 
   return {
     reiniciar: setBase,
-    terminar(seguir: () => void) {
-      // La respuesta solo mueve a la persona si sigue en este formulario, o si lo cerró y no abrió otro («Cancelar»:
-      // la ficha se recarga). No la mueve si se fue, si ya aceptó salir ni si abrió el formulario de nuevo.
-      if (window.location.pathname !== ruta.current || sucio !== propio.current) return;
+    terminar: function terminar(seguir: () => void) {
+      // Con un movimiento del historial a medias la dirección no dice dónde está la persona: se espera.
+      const enCamino = viaje?.fin ?? saliendo;
+      if (enCamino) { void enCamino.then(() => terminar(seguir)); return; }
+      // La respuesta mueve a la persona si sigue en la dirección del formulario y este sigue en pantalla, o lo cerró
+      // («Cancelar»: la ficha se recarga) y no hay otro con cambios. Así nada guardado queda con su formulario a la vista.
+      if (window.location.pathname !== ruta.current || (!propio.current && sucio?.())) return;
       sucio = null;
       void quitarGuarda().then(seguir);
     },
