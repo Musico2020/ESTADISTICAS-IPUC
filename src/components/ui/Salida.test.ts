@@ -41,9 +41,10 @@ type Respuesta = boolean | (() => boolean);
  * otro pendiente se cuenta desde ese, y uno que vuelve a donde ya se está es un «Detener»: corta las peticiones de la
  * página (se cuentan en [cortes]). Con [limite] bota las entradas viejas y los índices bajan justo después de
  * pushState. Sin [conNavigation] es un navegador sin la Navigation API. Las primeras [otros] entradas son de otro
- * documento: llegar a una tarda más, no hay popstate y un «Detener» la cancela.
+ * documento: llegar a una tarda más, no hay popstate y un «Detener» la cancela. Un movimiento nuevo reemplaza al
+ * pendiente y cada uno tarda [tarda]. Sin la Navigation API se hacen en fila, uno tras otro, como dice la norma.
  */
-async function pestana(rutas: string[], { limite = 0, conNavigation = true, otros = 0 } = {}) {
+async function pestana(rutas: string[], { limite = 0, conNavigation = true, otros = 0, tarda = 1 } = {}) {
   const absoluta = (u: string) => new URL(u, "http://x.co").href;
   let claves = 0;
   const entrada = (u: string, state: Record<string, unknown>) => ({ url: absoluta(u), state, key: "k" + claves++ });
@@ -60,16 +61,31 @@ async function pestana(rutas: string[], { limite = 0, conNavigation = true, otro
     for (const o of [...(oyentes[tipo] ?? [])]) { if (parado) break; o(e); }
     return e;
   }
+  const fila: number[] = [];
+  let andando = false, enMarcha: ReturnType<typeof setTimeout> | undefined;
+  const llegar = (destino: number) => { aqui = destino; pendiente = null; emitir("popstate", { state: historial[aqui].state }); };
+  function avanzar() {
+    if (andando || !fila.length) return;
+    andando = true;
+    setTimeout(() => {
+      andando = false;
+      const destino = aqui + fila.shift()!;
+      if (destino >= 0 && destino < historial.length) llegar(destino);
+      avanzar();
+    }, tarda);
+  }
   function ir(pasos: number) {
     if (perder) { perder--; return; }
     if (pasos === 0) throw new Error("go(0) recarga la página");
+    if (!conNavigation) { fila.push(pasos); avanzar(); return; }
     const destino = (pendiente ?? aqui) + pasos;
     if (destino < 0 || destino >= historial.length) return;
     clearTimeout(cargando);
     if (destino === aqui) { pendiente = null; t.cortes++; return; }
     pendiente = destino;
     if (destino < otros) { cargando = setTimeout(() => { t.documentos.push(historial[destino].url); }, 10); return; }
-    setTimeout(() => { aqui = destino; pendiente = null; emitir("popstate", { state: historial[aqui].state }); }, 1);
+    clearTimeout(enMarcha);
+    enMarcha = setTimeout(() => llegar(destino), tarda);
   }
   const history = {
     scrollRestoration: "auto",
@@ -367,7 +383,9 @@ describe("salir sin guardar: dos Atrás mientras guarda", () => {
   it("un enlace aceptado antes de volver espera el regreso: no queda el formulario repetido", async () => {
     const { t } = await escrito();
     t.responder(false, true);
-    t.atras(); await t.paso(); t.enlace("/casos"); await t.correr();
+    t.atras(); await t.paso(); t.enlace("/casos");
+    expect(t.pantalla()).toBe("/nuevo"); // el clic espera
+    await t.correr();
     expect([t.pantalla(), t.historial()]).toEqual(["/casos", "/lista /nuevo */casos"]);
   });
 });
@@ -384,7 +402,9 @@ describe("salir sin guardar: un movimiento que no llega", () => {
   it("sin la Navigation API: quedarse y guardar siguen como antes", async () => {
     const t = await pestana(["/lista", "/nuevo"], { conNavigation: false });
     const f = t.formulario(); f.escribir("Ana");
+    const antes = t.historial();
     t.atras(); await t.correr();
+    expect(t.historial()).toBe(antes); // volvió a la guarda
     f.responde(); await t.correr();
     expect([f.guardados.mock.calls.length, t.historial()]).toEqual([1, "/lista /nuevo */ficha/7"]);
   });
@@ -430,5 +450,31 @@ describe("salir sin guardar: formulario abierto desde un marcador", () => {
     expect([t.documentos, t.direccion(), t.pantalla()]).toEqual([[], "/nuevo", "/nuevo"]);
     f.responde(); await t.correr();
     expect([f.guardados.mock.calls.length, t.pantalla()]).toEqual([1, "/ficha/7"]);
+  });
+});
+
+describe("salir sin guardar: tiempos", () => {
+  it("sin la Navigation API, dos Atrás al guardar: el formulario no se queda a la vista", async () => {
+    const t = await pestana(["/lista", "/nuevo"], { conNavigation: false });
+    const f = t.formulario(); f.escribir("Ana");
+    t.responder(() => { t.atras(); return false; });
+    t.atras(); await t.paso(); // el segundo Atrás y nuestro regreso quedan en fila
+    f.responde(); await t.correr();
+    expect([f.guardados.mock.calls.length, t.pantalla()]).toEqual([1, "/ficha/7"]);
+  });
+
+  it("un movimiento de un segundo se pide una sola vez: no se pasa de largo", async () => {
+    const t = await pestana(["/lista", "/nuevo"], { tarda: 1000 });
+    const f = t.formulario(); f.escribir("Ana");
+    f.responde(); await t.correr();
+    expect([t.pantalla(), t.historial()]).toEqual(["/ficha/7", "/lista /nuevo */ficha/7"]);
+  });
+
+  it("un enlace tocado antes de que llegue el regreso pregunta, aunque vaya adonde ya está la dirección", async () => {
+    const { t } = await escrito();
+    t.responder(() => { t.atras(); return false; });
+    t.atras(); await t.paso(); await t.avanzar(2); // el segundo Atrás ya dejó la dirección en la lista
+    t.enlace("/lista"); await t.correr();
+    expect([t.preguntas, t.pantalla()]).toEqual([2, "/nuevo"]);
   });
 });

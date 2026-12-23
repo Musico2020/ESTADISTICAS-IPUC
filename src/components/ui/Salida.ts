@@ -84,7 +84,8 @@ function pedir(este: NonNullable<typeof viaje>, intentos: number) {
   if (!faltan || !intentos) { este.llegar(); return; }
   este.pedido = true;
   window.history.go(faltan);
-  setTimeout(() => pedir(este, intentos - 1), 600);
+  // Con margen: pedido otra vez mientras va en camino, se pasaría de largo.
+  setTimeout(() => pedir(este, intentos - 1), 1500);
 }
 
 /** Se mueve por el historial a escondidas del router, ya o dentro de [demora] milisegundos. */
@@ -167,7 +168,8 @@ function alTocar(e: MouseEvent) {
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   const a = (e.target as Element).closest?.("a[href]");
   if (!(a instanceof HTMLAnchorElement) || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
-  if (!saleDeAqui(a.href, window.location.href)) return;
+  // Con el regreso en camino la dirección puede no ser la del formulario: se pregunta vaya adonde vaya.
+  if (!viaje && !saleDeAqui(a.href, window.location.href)) return;
   if (!preguntar()) {
     e.preventDefault();
     e.stopPropagation();
@@ -250,9 +252,11 @@ export function useSalida<T>(datos: T) {
       // Con un movimiento del historial a medias la dirección no dice dónde está la persona: se espera.
       const enCamino = viaje?.fin ?? saliendo;
       if (enCamino) { void enCamino.then(() => terminar(seguir)); return; }
-      // La respuesta mueve a la persona si sigue en la dirección del formulario y este sigue en pantalla, o lo cerró
-      // («Cancelar»: la ficha se recarga) y no hay otro con cambios. Así nada guardado queda con su formulario a la vista.
-      if (window.location.pathname !== ruta.current || (!propio.current && sucio?.())) return;
+      // La respuesta mueve a la persona si el formulario sigue en pantalla, con cambios y sin haber aceptado salir (sin la
+      // Navigation API la dirección puede ser todavía la de la lista); o si sigue en su dirección y está a la vista, o lo
+      // cerró («Cancelar»: la ficha se recarga) y no hay otro con cambios. Así nada guardado queda con su formulario.
+      const protegido = !!sucio?.() && sucio === propio.current;
+      if (!protegido && (window.location.pathname !== ruta.current || (!propio.current && sucio?.()))) return;
       sucio = null;
       void quitarGuarda().then(seguir);
     },
