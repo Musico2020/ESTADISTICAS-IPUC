@@ -155,7 +155,7 @@ class _FormularioReporteState extends State<FormularioReporte> {
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar esta jornada.', error: true);
     } catch (e) {
-      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.evangelismo));
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.evangelismo, periodo: Periodo.todo));
     }
     if (mounted) setState(() => _enviando = false);
   }

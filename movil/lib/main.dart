@@ -74,7 +74,15 @@ class _PuertaState extends State<_Puerta> {
             future: _sesion ??= Sesion.cargar(repo),
             builder: (context, s) {
               if (s.connectionState != ConnectionState.done) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-              if (s.hasError) return Scaffold(body: FalloCarga(alReintentar: () => setState(() => _sesion = null)));
+              if (s.hasError) {
+                return Scaffold(
+                  body: FalloCarga(
+                    alReintentar: () => setState(() => _sesion = null),
+                    // Si el servidor contestó, no es la cobertura: entrar otra vez da una sesión que sirve.
+                    alVolver: s.error is PostgrestException ? repo.salir : null,
+                  ),
+                );
+              }
               final sesion = s.data;
               if (sesion == null) {
                 return Scaffold(

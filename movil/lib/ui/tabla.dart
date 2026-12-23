@@ -193,8 +193,10 @@ String _porPalabras(String t) => t.length > 9 && t.contains(RegExp('[a-z]')) ? t
 
 /// Aviso de carga fallida con botón para reintentar.
 class FalloCarga extends StatelessWidget {
-  const FalloCarga({super.key, required this.alReintentar});
+  const FalloCarga({super.key, required this.alReintentar, this.alVolver});
   final VoidCallback alReintentar;
+  /// Con él se ofrece además volver al ingreso.
+  final VoidCallback? alVolver;
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
@@ -205,6 +207,7 @@ class FalloCarga extends StatelessWidget {
             const Text('No se pudieron cargar los registros. Revise el internet.', textAlign: TextAlign.center),
             const SizedBox(height: 12),
             FilledButton.icon(onPressed: alReintentar, icon: const Icon(Icons.refresh), label: const Text('Reintentar')),
+            if (alVolver != null) TextButton(onPressed: alVolver, child: const Text('Volver al ingreso')),
           ]),
         ),
       );

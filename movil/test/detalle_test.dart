@@ -99,6 +99,21 @@ void main() {
     expect(find.text('Corregir'), findsOneWidget);
   });
 
+  testWidgets('al reintentar se ve que está cargando, sin botón para tocar dos veces', (t) async {
+    await abrir(t);
+    repo.enEspera = true;
+    unawaited(t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh());
+    repo.cargas.single.completeError(Exception('sin red'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Reintentar'));
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
+    repo.cargas.last.complete({...repo.guardado});
+    await t.pumpAndSettle();
+    expect(find.text('Corregir'), findsOneWidget);
+  });
+
   testWidgets('una recarga lenta de antes de corregir no vuelve a poner lo viejo', (t) async {
     await abrir(t);
     final viejo = {...repo.guardado};

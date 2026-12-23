@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:evangelismo_ipuc/datos/modelos.dart';
 import 'package:evangelismo_ipuc/datos/repositorio.dart';
 import 'package:evangelismo_ipuc/pantallas/formulario_culto.dart';
+import 'package:evangelismo_ipuc/pantallas/registros.dart';
 import 'package:evangelismo_ipuc/pantallas/sesion.dart';
 import 'package:evangelismo_ipuc/ui/mapa_base.dart';
 import 'package:evangelismo_ipuc/ui/tema.dart';
@@ -31,9 +32,12 @@ class _Red extends http.BaseClient {
   int enviados = 0;
   /// Pedidos a los que la app avisó que ya no espera.
   int cortados = 0;
+  /// Las listas de cultos que se pidieron.
+  final listas = <Uri>[];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest r) {
+    if (r.url.path.endsWith('/cultos') && r.method == 'GET') listas.add(r.url);
     if (r.method == 'GET' || r.url.path.endsWith('/casa_en')) return contesta(200, '[]')(r);
     enviados++;
     if (r case http.Abortable(:final abortTrigger?)) abortTrigger.then((_) => cortados++);
@@ -192,5 +196,18 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('¿Salir sin guardar?'), findsNothing);
     await guardarDespues(t, red);
+  });
+
+  testWidgets('lo que abre «Ver Registros» mira todas las fechas; la pestaña sigue en «Este año»', (t) async {
+    final red = await cultoSinRespuesta(t);
+    await t.tap(find.text('Ver Registros'));
+    await t.pumpAndSettle();
+    // Un culto de diciembre guardado en enero no puede quedar por fuera.
+    expect(red.listas.last.queryParameters.containsKey('fecha'), isFalse);
+    final sesion = t.widget<PantallaRegistros>(find.byType(PantallaRegistros)).sesion;
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: temaIpuc(), home: PantallaRegistros(sesion: sesion)));
+    await t.pumpAndSettle();
+    expect(red.listas.last.queryParameters['fecha'], startsWith('gte.'));
+    expect(find.text('Este año'), findsOneWidget);
   });
 }

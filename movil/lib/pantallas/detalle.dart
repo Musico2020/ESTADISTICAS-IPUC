@@ -61,7 +61,11 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
       body: !_cargado
           ? const Center(child: CircularProgressIndicator())
           : _error
-              ? FalloCarga(alReintentar: _cargar)
+              ? FalloCarga(alReintentar: () {
+                  // Con el círculo a la vista no hay qué tocar dos veces.
+                  setState(() => _cargado = false);
+                  _cargar();
+                })
               : _r == null
                   ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Este registro no existe o no tiene permiso para verlo.')))
                   : RefreshIndicator(

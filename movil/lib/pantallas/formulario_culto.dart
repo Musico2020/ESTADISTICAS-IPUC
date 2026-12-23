@@ -294,7 +294,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar este culto.', error: true);
     } catch (e) {
-      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.cultos));
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.cultos, periodo: Periodo.todo));
     }
     if (mounted) setState(() => _enviando = false);
   }

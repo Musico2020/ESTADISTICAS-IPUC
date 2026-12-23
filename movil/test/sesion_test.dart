@@ -31,6 +31,8 @@ class _Red extends http.BaseClient {
   /// Recibe todo y no contesta nada.
   bool callada = false;
   bool activo = true;
+  /// El servidor contesta que la sesión venció (reloj del celular atrasado).
+  bool vencida = false;
   /// Cuántas veces se cargó el perfil.
   int perfiles = 0;
 
@@ -38,6 +40,9 @@ class _Red extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest r) async {
     if (sinCobertura) throw http.ClientException("SocketException: Failed host lookup: 'x'");
     if (callada) return Completer<http.StreamedResponse>().future;
+    if (vencida && r.url.path.contains('/rest/')) {
+      return http.StreamedResponse(Stream.value(utf8.encode('{"code":"PGRST303","message":"JWT expired"}')), 401, request: r);
+    }
     Object cuerpo = const [];
     if (r.url.path.endsWith('/token')) {
       cuerpo = _sesion((r as http.Request).body.contains('luis') ? 'u2' : 'u1');
@@ -150,9 +155,26 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await t.pump(const Duration(seconds: 2));
     expect(find.text('Reintentar'), findsOneWidget);
+    expect(find.text('Volver al ingreso'), findsNothing);
   });
 
-  testWidgets('solo una cuenta sin perfil activo ofrece volver al ingreso', (t) async {
+  testWidgets('si el servidor contesta con un error, además de reintentar se puede volver al ingreso', (t) async {
+    red.vencida = true;
+    await abrir(t);
+    t.view.physicalSize = const Size(360, 640);
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpAndSettle();
+    final reintentar = find.text('Reintentar'), volver = find.text('Volver al ingreso');
+    expect(reintentar, findsOneWidget);
+    expect(t.getCenter(volver).dy, greaterThan(t.getCenter(reintentar).dy));
+    expect(t.getCenter(volver).dx, 180);
+    await t.tap(volver);
+    await t.pumpAndSettle();
+    expect(find.byType(PantallaIngreso), findsOneWidget);
+  });
+
+  testWidgets('una cuenta sin perfil activo solo ofrece volver al ingreso', (t) async {
     red.activo = false;
     await abrir(t);
     await t.pumpAndSettle();

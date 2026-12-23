@@ -252,7 +252,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar este hogar.', error: true);
     } catch (e) {
-      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.bis));
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.bis, periodo: Periodo.todo));
     }
     if (mounted) setState(() => _enviando = false);
   }

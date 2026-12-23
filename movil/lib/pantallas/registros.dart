@@ -11,12 +11,14 @@ import 'sesion.dart';
 
 /// Lo que ya se cargó, por sección, en tablas con filtros. Se actualiza en tiempo real.
 class PantallaRegistros extends StatefulWidget {
-  const PantallaRegistros({super.key, required this.sesion, this.seccion = SeccionRegistro.cultos, this.vuelta = 0});
+  const PantallaRegistros({super.key, required this.sesion, this.seccion = SeccionRegistro.cultos, this.vuelta = 0, this.periodo = Periodo.anio});
   final Sesion sesion;
   /// La que se ve al abrir.
   final SeccionRegistro seccion;
   /// Al cambiar se vuelve a cargar, con la misma sección, búsqueda y filtros.
   final int vuelta;
+  /// El que está elegido al abrir.
+  final Periodo periodo;
   @override
   State<PantallaRegistros> createState() => _PantallaRegistrosState();
 }
@@ -27,7 +29,7 @@ const _periodos = {Periodo.mes: 'Este mes', Periodo.anio: 'Este año', Periodo.t
 
 class _PantallaRegistrosState extends State<PantallaRegistros> {
   late var _seccion = widget.seccion;
-  var _periodo = Periodo.anio;
+  late var _periodo = widget.periodo;
   String? _desde, _hasta, _zona;
   final _buscar = TextEditingController();
   List<Fila>? _filas;
