@@ -7,6 +7,7 @@ import type { Polygon } from "geojson";
 import { calcularAvance, COLOR_ALCANZADA, COLOR_SIN_PREDICAR } from "@/lib/mapa/avance";
 import { CAPAS_INICIALES, COLOR_CAPA, enZonas, filtrarPorSituacion, rangoDe, zonasFiltradas, type Capas, type PeriodoMapa, type Situacion } from "@/lib/mapa/capas";
 import { DIAS } from "@/lib/culto/validar";
+import { limitesColombia } from "@/lib/fecha";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { escaparHtml } from "@/lib/texto";
 import { useTiempoReal, type CambioTabla } from "@/lib/tiempoReal";
@@ -64,14 +65,15 @@ export default function PaginaMapa() {
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
+    const [inicio, fin] = limitesColombia(rango.desde, rango.hasta);
     // RLS deja a cada persona ver solo los registros de su alcance.
     const [e, c, p, h] = await Promise.all([
       db.rpc("estado_manzanas", { p_desde: rango.desde, p_hasta: rango.hasta }),
       db.from("cultos").select("id,zona_id,fecha,dia_semana,direccion,lat,lon,casa,hermanos,amigos,ninos,hubo_enfermos").gte("fecha", rango.desde).lte("fecha", rango.hasta),
       db.from("personas").select("id,tipo,zona_id,nombre,edad,lat,lon,casa,enfermo,pide_oracion,entrego_vida").eq("tipo", "amigo").not("lat", "is", null)
-        .gte("creado_en", rango.desde).lte("creado_en", `${rango.hasta}T23:59:59`),
+        .gte("creado_en", inicio).lte("creado_en", fin),
       db.from("hogares").select("id,zona_id,familia,direccion,lat,lon,casa,pide_oracion,personas(edad,enfermo,pide_oracion,entrego_vida)").not("lat", "is", null)
-        .gte("creado_en", rango.desde).lte("creado_en", `${rango.hasta}T23:59:59`),
+        .gte("creado_en", inicio).lte("creado_en", fin),
     ]);
     setError(!!(e.error || c.error || p.error || h.error));
     setEstados((e.data ?? []) as EstadoManzana[]); setCultos((c.data ?? []) as Culto[]); setPersonas((p.data ?? []) as Persona[]);

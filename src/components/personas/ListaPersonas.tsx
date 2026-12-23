@@ -60,7 +60,7 @@ export default function ListaPersonas() {
 
   const enVivo = useTiempoReal("personas", cargar);
   const nombreZona = useCallback((id: string) => zonas.find((z) => z.id === id)?.nombre ?? "", [zonas]);
-  const visibles = useMemo(() => filtrarFilas(filas, busqueda, (f) => `${f.nombre} ${f.telefono ?? ""}`), [filas, busqueda]);
+  const visibles = useMemo(() => filtrarFilas(filas, busqueda, (f) => `${f.nombre} ${f.telefono ?? ""}`, (f) => f.telefono), [filas, busqueda]);
   const columnas = useMemo<Columna<Fila>[]>(() => [
     { titulo: "Nombre", celda: (f) => <Link href={`/amigos/${f.id}`} className="quien"><Avatar nombre={f.nombre} /><span><b>{f.nombre}</b><small>{f.telefono ?? "Sin teléfono"}</small></span></Link>, orden: (f) => f.nombre },
     { titulo: "Edad", numero: true, celda: (f) => f.edad, orden: (f) => f.edad },

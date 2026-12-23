@@ -1,6 +1,12 @@
 /** La fecha de hoy en Colombia (UTC-5 todo el año). En UTC, después de las 7 p. m. ya sería mañana. */
 export const hoyColombia = (ahora = new Date()) => new Date(ahora.getTime() - 5 * 3_600_000).toISOString().slice(0, 10);
 
+/** El día en Colombia de un momento guardado con hora (creado_en). */
+export const fechaColombia = (momento: string) => hoyColombia(new Date(momento));
+
+/** Del comienzo de [desde] al final de [hasta] en Colombia, para filtrar por creado_en: un día sin hora se corta en UTC. */
+export const limitesColombia = (desde: string, hasta: string) => [`${desde}T00:00:00-05:00`, `${hasta}T23:59:59.999999-05:00`] as const;
+
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 

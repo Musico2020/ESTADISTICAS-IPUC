@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { ETIQUETA_CASO, ETIQUETA_DIFICULTAD, type Dificultad, type TipoCaso } from "@/lib/tipos";
 import type { DatosInforme } from "./datos";
 import { DIAS } from "@/lib/culto/validar";
+import { fechaColombia } from "@/lib/fecha";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { filasPorZona, nombreArchivo } from "./resumen";
 import { ENCABEZADOS_ASISTENTES, filasAsistentes } from "./asistentes";
@@ -47,17 +48,17 @@ export async function generarExcel({ estadisticas: e, reportes, casos, actividad
     actividad.por_zona.map((z) => [z.nombre, z.cultos, z.hermanos, z.amigos, z.ofrenda, z.vis, z.integrantes ?? 0, z.fichas_amigos, z.entregaron, z.oracion, z.visitas]));
   if (hogares) {
     hoja(libro, "Hogares BIS", ["Registrado", "Zona", "Familia", "Dirección", "Teléfono", "Recibió la visita", "Integrantes", "Menores", "Calamidad o necesidad", "Pide oración", "Petición", "Seguimiento", "Notas"],
-      hogares.map((h) => [h.creado_en.slice(0, 10), h.zonas?.nombre ?? "", h.familia, h.direccion, h.telefono, h.atendio, h.personas.length,
+      hogares.map((h) => [fechaColombia(h.creado_en), h.zonas?.nombre ?? "", h.familia, h.direccion, h.telefono, h.atendio, h.personas.length,
         h.personas.filter((p) => p.edad !== null && p.edad < 18).length, h.calamidad, si(h.pide_oracion), h.peticion,
         ETIQUETA_ESTADO[h.estado_seguimiento as EstadoSeguimiento] ?? h.estado_seguimiento, h.notas]));
   }
   if (personas) {
     const seguimiento = (p: (typeof personas)[number]) => ETIQUETA_ESTADO[p.estado_seguimiento as EstadoSeguimiento] ?? p.estado_seguimiento;
     hoja(libro, "Integrantes BIS", ["Registrado", "Zona", "Familia", "Nombre", "Parentesco", "Edad", "Teléfono", "Enfermo", "Pide oración", "Petición", "Se entregó a Cristo", "Seguimiento"],
-      personas.filter((p) => p.tipo === "integrante").map((p) => [p.creado_en.slice(0, 10), p.zonas?.nombre ?? "", p.hogares?.familia ?? "", p.nombre, p.parentesco, p.edad, p.telefono,
+      personas.filter((p) => p.tipo === "integrante").map((p) => [fechaColombia(p.creado_en), p.zonas?.nombre ?? "", p.hogares?.familia ?? "", p.nombre, p.parentesco, p.edad, p.telefono,
         si(p.enfermo), si(p.pide_oracion), p.peticion, si(p.entrego_vida), seguimiento(p)]));
     hoja(libro, "Amigos", ["Registrado", "Zona", "Nombre", "Edad", "Teléfono", "Familia", "Dirección", "Necesidad", "Enfermo", "Pide oración", "Petición", "Se entregó a Cristo", "Seguimiento", "Notas"],
-      personas.filter((p) => p.tipo === "amigo").map((p) => [p.creado_en.slice(0, 10), p.zonas?.nombre ?? "", p.nombre, p.edad, p.telefono, p.familia, p.direccion,
+      personas.filter((p) => p.tipo === "amigo").map((p) => [fechaColombia(p.creado_en), p.zonas?.nombre ?? "", p.nombre, p.edad, p.telefono, p.familia, p.direccion,
         p.calamidad, si(p.enfermo), si(p.pide_oracion), p.peticion, si(p.entrego_vida), seguimiento(p), p.notas]));
   }
   if (visitas) {

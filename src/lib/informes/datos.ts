@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ResumenActividad } from "./actividad";
 import type { Estadisticas } from "./resumen";
 import type { AsistenteInforme } from "./asistentes";
+import { limitesColombia } from "@/lib/fecha";
 
 export type FilaInforme = Record<string, string | number | boolean | null> & {
   zonas: { nombre: string } | null;
@@ -78,9 +79,10 @@ export async function cargarDatosInforme(
   let hogares: HogarInforme[] | undefined;
   let asistentes: AsistenteInforme[] | undefined;
   if (o.incluirPersonas) {
+    const [inicio, fin] = limitesColombia(o.desde, o.hasta);
     personas = await leerTodo<PersonaInforme>((a, b) => {
       let c = db.from("personas").select("tipo,nombre,edad,telefono,parentesco,familia,direccion,calamidad,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,notas,creado_en,zonas(nombre),hogares(familia)")
-        .gte("creado_en", o.desde).lte("creado_en", `${o.hasta}T23:59:59`);
+        .gte("creado_en", inicio).lte("creado_en", fin);
       if (o.zona) c = c.eq("zona_id", o.zona);
       return c.order("creado_en").order("id").range(a, b);
     });
@@ -91,7 +93,7 @@ export async function cargarDatosInforme(
     });
     hogares = await leerTodo<HogarInforme>((a, b) => {
       let c = db.from("hogares").select("familia,direccion,telefono,atendio,calamidad,pide_oracion,peticion,estado_seguimiento,notas,creado_en,zonas(nombre),personas(edad)")
-        .gte("creado_en", o.desde).lte("creado_en", `${o.hasta}T23:59:59`);
+        .gte("creado_en", inicio).lte("creado_en", fin);
       if (o.zona) c = c.eq("zona_id", o.zona);
       return c.order("creado_en").order("id").range(a, b);
     });

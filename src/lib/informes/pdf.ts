@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ETIQUETA_CASO, ETIQUETA_DIFICULTAD, type Dificultad, type TipoCaso } from "@/lib/tipos";
 import type { DatosInforme } from "./datos";
+import { fechaColombia } from "@/lib/fecha";
 import { ENCABEZADOS_CULTOS_ZONA, ENCABEZADOS_PERSONAS_ZONA, filasCultosPorZona, filasPersonasPorZona, filasTotalesCultos, filasTotalesPersonas } from "./actividad";
 import { filasPorZona, nombreArchivo } from "./resumen";
 
@@ -63,7 +64,7 @@ export async function generarPdf({ estadisticas: e, desde, hasta, zonaNombre, ca
   if (personas) {
     const tipo = (p: (typeof personas)[number]) => (p.tipo === "integrante" ? `BIS · ${p.hogares?.familia ?? ""}` : "Amigo");
     tabla("Peticiones de oración", ["Nombre", "Tipo", "Zona", "Petición"], personas.filter((p) => p.pide_oracion).map((p) => [p.nombre, tipo(p), p.zonas?.nombre ?? "", p.peticion ?? ""]));
-    tabla("Se entregaron a Cristo", ["Nombre", "Tipo", "Zona", "Registrado"], personas.filter((p) => p.entrego_vida).map((p) => [p.nombre, tipo(p), p.zonas?.nombre ?? "", p.creado_en.slice(0, 10)]));
+    tabla("Se entregaron a Cristo", ["Nombre", "Tipo", "Zona", "Registrado"], personas.filter((p) => p.entrego_vida).map((p) => [p.nombre, tipo(p), p.zonas?.nombre ?? "", fechaColombia(p.creado_en)]));
     tabla("Enfermos", ["Nombre", "Tipo", "Zona", "Necesidad"], personas.filter((p) => p.enfermo).map((p) => [p.nombre, tipo(p), p.zonas?.nombre ?? "", p.calamidad ?? ""]));
   }
   doc.save(nombreArchivo("pdf", desde, hasta));
