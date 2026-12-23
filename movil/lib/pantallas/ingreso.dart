@@ -41,13 +41,10 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
     });
     try {
       await widget.alIngresar(_usuario.text, _clave.text);
-    } on AuthException {
-      if (mounted) setState(() => _error = 'Usuario o contraseña incorrectos');
-    } catch (_) {
-      if (mounted)
-        setState(
-          () => _error = 'Sin conexión. Revise el internet e intente de nuevo.',
-        );
+    } catch (e) {
+      // Sin red la librería también lanza una AuthException: la AuthRetryableFetchException.
+      final rechazo = e is AuthException && e is! AuthRetryableFetchException;
+      if (mounted) setState(() => _error = rechazo ? 'Usuario o contraseña incorrectos' : 'Sin conexión. Revise el internet e intente de nuevo.');
     }
     if (mounted) {
       setState(() => _enviando = false);

@@ -37,7 +37,8 @@ void main() {
   });
 
   testWidgets('distingue la falta de conexión', (t) async {
-    await abrir(t, (_, __) async => throw Exception('sin red'));
+    // Es lo que lanza la librería sin red, y también es una AuthException.
+    await abrir(t, (_, __) async => throw AuthRetryableFetchException());
     await t.enterText(find.byKey(const Key('usuario')), 'x');
     await t.enterText(find.byKey(const Key('clave')), 'y');
     await t.tap(find.text('Iniciar sesión'));

@@ -15,14 +15,13 @@ class Sesion {
   bool get eligeZona => perfil.rol == Rol.administrador || perfil.rol == Rol.usuario || perfil.rol == Rol.coordinadorSector;
   String nombreZona(String? id) => zonas.where((z) => z.id == id).map((z) => z.nombre).firstOrNull ?? '';
 
-  static Future<Sesion?> cargar(Repositorio repo) async {
-    try {
-      final perfil = await repo.perfil();
-      if (perfil == null) return null;
-      final r = await Future.wait([repo.zonas(), repo.sectores(), repo.manzanas()]);
-      return Sesion(repo, perfil, r[0] as List<Zona>, r[1] as List<Zona>, r[2] as List<Manzana>);
-    } catch (_) {
-      return null;
-    }
+  /// null si la persona no tiene un perfil activo. Sin red, o si no llega en 30 segundos, sale el error.
+  static Future<Sesion?> cargar(Repositorio repo) => _cargar(repo).timeout(const Duration(seconds: 30));
+
+  static Future<Sesion?> _cargar(Repositorio repo) async {
+    final perfil = await repo.perfil();
+    if (perfil == null) return null;
+    final r = await Future.wait([repo.zonas(), repo.sectores(), repo.manzanas()]);
+    return Sesion(repo, perfil, r[0] as List<Zona>, r[1] as List<Zona>, r[2] as List<Manzana>);
   }
 }
