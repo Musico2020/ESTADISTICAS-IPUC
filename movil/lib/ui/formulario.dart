@@ -270,6 +270,30 @@ class LineaContexto extends StatelessWidget {
   Widget build(BuildContext context) => Plegable(titulo: texto, resumen: 'Cambiar', abierto: abierta, conError: conError, hijos: hijos);
 }
 
+/// La zona de una cuenta que no la elige: en el sitio de [LineaContexto] y con su aspecto, sin nada que abrir.
+class ZonaFija extends StatelessWidget {
+  const ZonaFija(this.zona, {super.key, this.error});
+  final String zona;
+  final String? error;
+  @override
+  Widget build(BuildContext context) => PuntoError(
+        error,
+        child: Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          semanticContainer: false,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            alignment: Alignment.centerLeft,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(zona.isEmpty ? 'Sin zona' : zona, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+              if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ]),
+          ),
+        ),
+      );
+}
+
 /// Casas donde ya hubo culto: tocar una llena dirección, dueño y punto del mapa.
 class CasasRecientes extends StatelessWidget {
   const CasasRecientes({super.key, required this.casas, required this.elegida, required this.alElegir});

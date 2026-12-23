@@ -422,12 +422,12 @@ void avisar(BuildContext context, String texto, {bool error = false}) => Scaffol
 /// Busca en el mapa la dirección escrita. Sola, 1,5 s después de dejar de escribir o al salir del campo,
 /// si todavía no hay punto marcado. El botón siempre busca y mueve el punto.
 class BotonDireccion extends StatefulWidget {
-  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar, this.hayPunto = false, this.foco, this.vigencia});
+  const BotonDireccion({super.key, required this.direccion, required this.buscar, required this.alUbicar, required this.punto, this.foco, this.vigencia});
   final TextEditingController direccion;
   final Future<({LatLng? punto, String mensaje})> Function(String) buscar;
   final void Function(LatLng) alUbicar;
-  /// Ya hay un punto (GPS, mapa o búsqueda anterior): la búsqueda sola no lo mueve.
-  final bool hayPunto;
+  /// El punto marcado en el formulario (GPS, mapa o búsqueda anterior): si ya hay uno, la búsqueda sola no lo mueve.
+  final LatLng? punto;
   /// Foco del campo de la dirección, para buscar al pasar al campo siguiente.
   final FocusNode? foco;
   /// Cambia cuando la persona hace algo que deja vieja la búsqueda en curso (elegir una casa, tocar el mapa,
@@ -440,7 +440,8 @@ class BotonDireccion extends StatefulWidget {
 class _BotonDireccionState extends State<BotonDireccion> {
   bool _buscando = false;
   String? _mensaje;
-  bool _bien = false;
+  /// Lo que encontró la última búsqueda: su mensaje vale mientras el formulario siga en ese punto.
+  LatLng? _hallado;
   Timer? _espera;
   String? _ultimo;
   /// Número de la búsqueda en curso: al descartarla sube y su respuesta ya no cuenta.
@@ -473,7 +474,11 @@ class _BotonDireccionState extends State<BotonDireccion> {
 
   void _alEscribir() {
     // El control avisa también al mover el cursor: solo cuenta si cambió el texto.
-    if (_buscando && widget.direccion.text.trim() != _ultimo) _anular();
+    if (widget.direccion.text.trim() != _ultimo) {
+      _anular();
+      // El mensaje era de la dirección anterior.
+      if (_mensaje != null) setState(() => _mensaje = null);
+    }
     _espera?.cancel();
     _espera = Timer(const Duration(milliseconds: 1500), _sola);
   }
@@ -486,14 +491,14 @@ class _BotonDireccionState extends State<BotonDireccion> {
 
   void _sola() {
     final texto = widget.direccion.text.trim();
-    if (!mounted || _buscando || !debeUbicarSolo(texto: texto, hayPunto: widget.hayPunto, ultimoBuscado: _ultimo)) return;
+    if (!mounted || _buscando || !debeUbicarSolo(texto: texto, hayPunto: widget.punto != null, ultimoBuscado: _ultimo)) return;
     _buscar(texto, sola: true);
   }
 
   Future<void> _ubicar() async {
     final texto = widget.direccion.text.trim();
     if (texto.isEmpty) {
-      setState(() { _mensaje = 'Escriba primero la dirección.'; _bien = false; });
+      setState(() { _mensaje = 'Escriba primero la dirección.'; _hallado = null; });
       return;
     }
     FocusScope.of(context).unfocus();
@@ -512,11 +517,11 @@ class _BotonDireccionState extends State<BotonDireccion> {
       final r = await widget.buscar(texto);
       if (vieja()) return;
       // Si mientras buscaba se marcó el punto con el GPS o el mapa, la búsqueda sola no lo mueve.
-      if (r.punto != null && !(sola && widget.hayPunto)) widget.alUbicar(r.punto!);
-      setState(() { _mensaje = r.mensaje; _bien = r.punto != null; });
+      if (r.punto != null && !(sola && widget.punto != null)) widget.alUbicar(r.punto!);
+      setState(() { _mensaje = r.mensaje; _hallado = r.punto; });
     } catch (_) {
       if (vieja()) return;
-      setState(() { _mensaje = 'No se pudo buscar la dirección. Revise el internet.'; _bien = false; });
+      setState(() { _mensaje = 'No se pudo buscar la dirección. Revise el internet.'; _hallado = null; });
     }
     if (!vieja()) setState(() => _buscando = false);
   }
@@ -530,7 +535,7 @@ class _BotonDireccionState extends State<BotonDireccion> {
             icon: const Icon(Icons.travel_explore),
             label: Text(_buscando ? 'Buscando...' : 'Ubicar esta dirección'),
           ),
-          if (_mensaje != null) Aviso(_mensaje!, bien: _bien),
+          if (_mensaje != null && (_hallado == null || _hallado == widget.punto)) Aviso(_mensaje!, bien: _hallado != null),
         ]),
       );
 }

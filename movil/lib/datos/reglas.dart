@@ -41,6 +41,9 @@ Zona? zonaDePunto(List<Zona> zonas, LatLng p) {
   return null;
 }
 
+/// Cuando el punto marcado cambia la zona del formulario.
+String avisoCambioZona(String zona) => 'La casa queda en $zona: se guardará en esa zona.';
+
 final _entero = RegExp(r'^\d+$');
 bool esEntero(String v) => _entero.hasMatch(v.trim());
 

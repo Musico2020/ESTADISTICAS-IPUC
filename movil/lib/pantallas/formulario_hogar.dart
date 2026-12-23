@@ -30,6 +30,8 @@ class _FormularioHogarState extends State<FormularioHogar> {
   final _focoDireccion = FocusNode();
   LatLng? _ubicacion;
   int? _precision;
+  /// El último punto cambió la zona, y la persona no la ha elegido después.
+  bool _zonaPorPunto = false;
   bool _oracion = false;
   bool _autorizacion = false;
   String _estado = 'nuevo';
@@ -138,7 +140,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
       _textos..clear()..add(_controles());
       _ubicacion = null;
       _precision = null;
-      _oracion = _autorizacion = false;
+      _oracion = _autorizacion = _zonaPorPunto = false;
       _estado = 'nuevo';
       _errores = {};
       _vuelta++;
@@ -185,11 +187,12 @@ class _FormularioHogarState extends State<FormularioHogar> {
   }
 
   void _ubicar(LatLng p, int? precision) {
-    final zona = zonaDePunto(widget.sesion.misZonas, p);
+    final zona = widget.sesion.eligeZona ? zonaDePunto(widget.sesion.misZonas, p) : null;
     setState(() {
       _ubicacion = p;
       _precision = precision;
-      if (widget.sesion.eligeZona && zona != null) {
+      _zonaPorPunto = zona != null && zona.id != _zona;
+      if (zona != null) {
         _zona = zona.id;
         _errores = {..._errores}..remove('zona');
       }
@@ -339,21 +342,25 @@ class _FormularioHogarState extends State<FormularioHogar> {
       guardar: _guardar,
       guardarOtro: _corrigiendo ? null : () => _guardar(otro: true),
       hijos: [
-        LineaContexto(
-          texto: zona.isEmpty ? 'Elija la zona' : zona,
-          abierta: _zona == null,
-          conError: _errores.containsKey('zona'),
-          hijos: [
-            SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'],
-                alCambiar: (z) { _vigencia.value++; setState(() { _zona = z; _errores.remove('zona'); }); }),
-          ],
-        ),
+        if (!s.eligeZona)
+          ZonaFija(zona, error: _errores['zona'])
+        else
+          LineaContexto(
+            texto: zona.isEmpty ? 'Elija la zona' : zona,
+            abierta: _zona == null,
+            conError: _errores.containsKey('zona'),
+            hijos: [
+              SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: true, error: _errores['zona'],
+                  alCambiar: (z) { _vigencia.value++; setState(() { _zona = z; _zonaPorPunto = false; _errores.remove('zona'); }); }),
+            ],
+          ),
         Seccion('El hogar', [
           campo('familia', 'Familia', ayuda: 'Ej: Familia Pérez Gómez'),
           campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15', foco: _focoDireccion),
-          BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
+          BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, punto: _ubicacion, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
           BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),
           MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p, null); }, alto: 200),
+          if (_zonaPorPunto) Aviso(avisoCambioZona(zona), bien: false),
         ]),
         Seccion('Integrantes de la familia', detalle: 'Todos los que viven en el hogar, incluidos los niños', [
           PuntoError(_errores['integrantes'],

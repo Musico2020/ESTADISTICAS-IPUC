@@ -46,10 +46,10 @@ class _MapaConCasaState extends State<MapaConCasa> {
 
   Future<void> _buscar() async {
     final punto = widget.marcador;
-    if (punto == null) {
-      setState(() { _casa = null; _fuente = null; });
-      return;
-    }
+    // Se llama siempre antes de pintar. Mientras no haya respuesta va la marca del punto, no la casa anterior.
+    _casa = null;
+    _fuente = null;
+    if (punto == null) return;
     try {
       final r = await widget.repo.casaEn(punto);
       if (mounted && widget.marcador == punto) setState(() { _casa = r.contorno; _fuente = r.fuente; });

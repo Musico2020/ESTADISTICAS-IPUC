@@ -48,6 +48,8 @@ class _FormularioCultoState extends State<FormularioCulto> {
   bool _enviando = false;
   Map<String, String> _errores = {};
   List<CasaReciente> _casas = const [];
+  /// El último punto cambió la zona, y la persona no la ha elegido después.
+  bool _zonaPorPunto = false;
   /// La casa reciente de donde salió el punto, hasta que se marque otro.
   CasaReciente? _casaDelPunto;
   /// El dueño que puso una casa reciente (no la persona).
@@ -87,6 +89,10 @@ class _FormularioCultoState extends State<FormularioCulto> {
   void initState() {
     super.initState();
     _vigencia.addListener(_soltarGps);
+    // Los totales cuentan también el nombre que se está escribiendo.
+    for (final c in [_nuevoHermano, _nuevoAmigo]) {
+      c.addListener(() => setState(() {}));
+    }
     final r = widget.registro;
     if (r != null) {
       _zona = r['zona_id'] as String;
@@ -155,6 +161,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
     _vigencia.value++;
     setState(() {
       _casaDelPunto = c;
+      _zonaPorPunto = false;
       _ubicacion = c.punto;
       _precision = null;
       _errores = {..._errores}..remove('direccion')..remove('ubicacion');
@@ -177,7 +184,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
       _precision = null;
       _casaDelPunto = null;
       _duenoDeCasa = null;
-      _enfermos = _seOro = false;
+      _enfermos = _seOro = _zonaPorPunto = false;
       _errores = {};
       _vuelta++;
     });
@@ -193,7 +200,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
 
   void _cambiarZona(String? z) {
     if (z == _zona) return;
-    setState(() { _zona = z; _casas = const []; _errores.remove('zona'); });
+    setState(() { _zona = z; _zonaPorPunto = false; _casas = const []; _errores.remove('zona'); });
     _cargarConocidos();
     _cargarCasas();
   }
@@ -201,8 +208,10 @@ class _FormularioCultoState extends State<FormularioCulto> {
   void _ubicar(LatLng p, int? precision) {
     final s = widget.sesion;
     final zona = zonaDePunto(s.misZonas, p);
-    if (s.eligeZona && zona != null) _cambiarZona(zona.id);
+    final cambia = s.eligeZona && zona != null && zona.id != _zona;
+    if (cambia) _cambiarZona(zona.id);
     setState(() {
+      _zonaPorPunto = cambia;
       _casaDelPunto = null;
       _ubicacion = p;
       _precision = precision;
@@ -288,10 +297,29 @@ class _FormularioCultoState extends State<FormularioCulto> {
     if (mounted) setState(() => _enviando = false);
   }
 
-  ({int hermanos, int amigos}) get _totales => totalesCulto(_asistentes, _hermanos.text, _amigos.text);
+  /// La lista como se va a guardar: con los nombres escritos que faltan por agregar.
+  List<Asistente> get _porGuardar {
+    final lista = [..._asistentes];
+    agregarAsistente(lista, Asistente('hermano', _nuevoHermano.text));
+    agregarAsistente(lista, Asistente('amigo', _nuevoAmigo.text));
+    return lista;
+  }
+
+  ({int hermanos, int amigos}) get _totales => totalesCulto(_porGuardar, _hermanos.text, _amigos.text);
   int get _total => _totales.hermanos + _totales.amigos + (int.tryParse(_ninos.text.trim()) ?? 0);
 
   String _cuantos(int n, String cosa) => '$n ${n == 1 ? cosa : '${cosa}s'}';
+
+  /// Los nombres no reemplazan a los contadores: se dice con números para que nadie quede contado dos veces.
+  Widget _suma(String tipo, int total) {
+    final con = _porGuardar.where((a) => a.tipo == tipo).length;
+    if (con == 0) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text('Se suman a los números de arriba: ${total - con} sin nombre + $con con nombre = ${_cuantos(total, tipo)}.',
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    );
+  }
 
   Widget _filaAsistente(Asistente a) {
     final n = _asistentes.indexOf(a);
@@ -353,10 +381,10 @@ class _FormularioCultoState extends State<FormularioCulto> {
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (_avisoCasa != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Aviso(_avisoCasa!, bien: false)),
           ]),
-          BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
+          BotonDireccion(direccion: _direccion, buscar: s.repo.ubicarDireccion, punto: _ubicacion, foco: _focoDireccion, vigencia: _vigencia, alUbicar: (p) => _ubicar(p, null)),
           BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, error: _errores['ubicacion']),
           MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p, null); }, alto: 200),
-          if (_aviso != null) Aviso(_aviso!, bien: false),
+          if (_aviso != null) Aviso(_aviso!, bien: false) else if (_zonaPorPunto) Aviso(avisoCambioZona(zona), bien: false),
         ]),
         Seccion('Asistencia y ofrenda', detalle: _asistentes.isEmpty ? null : 'Total: ${_cuantos(_totales.hermanos, 'hermano')} y ${_cuantos(_totales.amigos, 'amigo')}', [
           Contador(hermanos.isEmpty ? 'Hermanos' : 'Hermanos sin nombre', _hermanos, error: _errores['hermanos'], alCambiar: () => _quitar('hermanos')),
@@ -374,9 +402,11 @@ class _FormularioCultoState extends State<FormularioCulto> {
           hijos: [
             _NuevoNombre(key: const ValueKey('hermano'), etiqueta: 'Nombre del hermano', control: _nuevoHermano, foco: _focoHermano, conocidos: _conocidos.hermanos, excluir: [for (final a in hermanos) a.nombre],
                 alAgregar: (nombre, _) => _agregar('hermano', nombre, '')),
+            _suma('hermano', _totales.hermanos),
             for (final a in hermanos) _filaAsistente(a),
             _NuevoNombre(key: const ValueKey('amigo'), etiqueta: 'Nombre del amigo', control: _nuevoAmigo, foco: _focoAmigo, conocidos: _conocidos.amigos, excluir: [for (final a in amigos) a.nombre],
                 alAgregar: (nombre, telefono) => _agregar('amigo', nombre, telefono)),
+            _suma('amigo', _totales.amigos),
             for (final a in amigos) _filaAsistente(a),
           ],
         ),

@@ -125,11 +125,11 @@ void main() {
 
   Future<(LatLng?, int?, String?)> pedirGps() => (gps = Completer()).future;
 
-  Future<void> abrir(WidgetTester t, Widget Function(Sesion) formulario, {Rol rol = Rol.administrador, double letra = 1}) async {
+  Future<void> abrir(WidgetTester t, Widget Function(Sesion) formulario, {Rol rol = Rol.administrador, String? zona = 'z1', double letra = 1}) async {
     t.view.physicalSize = const Size(360, 700);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final sesion = Sesion(repo, Perfil(id: '1', nombre: 'Prueba', rol: rol, zonaId: 'z1'), [_zona('z1', 1, -74), _zona('z2', 2, -73.9)], const [],
+    final sesion = Sesion(repo, Perfil(id: '1', nombre: 'Prueba', rol: rol, zonaId: zona), [_zona('z1', 1, -74), _zona('z2', 2, -73.9)], const [],
         [_manzana('m1', 'z1', 'Z01-001', -74), _manzana('m2', 'z1', 'Z01-002', -73.997)]);
     await t.pumpWidget(MaterialApp(
       theme: temaIpuc(),
@@ -236,6 +236,46 @@ void main() {
     await tocar(t, 'Guardar corrección');
     expect(find.text('No se pudo guardar. Revise el internet; lo escrito no se ha perdido.'), findsOneWidget);
     expect(find.text('Entendido'), findsNothing);
+  }
+
+  /// Con el formulario lleno: si el punto cambia la zona se dice debajo del mapa, hasta que deja de ser así.
+  Future<void> avisaCambioDeZona(WidgetTester t, Future<void> Function() abrirMapa) async {
+    final cambio = find.textContaining('La casa queda en');
+    void volverAMano() => t.widget<SelectorZona>(find.byType(SelectorZona)).alCambiar('z1');
+    await abrirMapa();
+    await tocarMapa(t, _enZona1);
+    expect(cambio, findsNothing);
+    await tocarMapa(t, _enZona2);
+    expect(find.text('La casa queda en Zona 2: se guardará en esa zona.'), findsOneWidget);
+    expect(t.getRect(cambio).top, greaterThan(t.getRect(find.byType(MapaBase)).bottom));
+    await tocarMapa(t, const LatLng(10.006, -73.895));
+    expect(cambio, findsNothing);
+    await tocar(t, 'Cambiar');
+    volverAMano();
+    await tocarMapa(t, _enZona2);
+    expect(cambio, findsOneWidget);
+    volverAMano();
+    await t.pumpAndSettle();
+    expect(cambio, findsNothing);
+    await tocarMapa(t, _enZona2);
+    expect(cambio, findsOneWidget);
+    await tocar(t, 'Guardar y registrar otro');
+    expect(repo.fila!['zona_id'], 'z2');
+    await abrirMapa();
+    expect(cambio, findsNothing);
+  }
+
+  /// Quien no elige la zona la ve como texto, sin un «Cambiar» que no cambia nada. Si no tiene, el error se ve.
+  Future<void> zonaFija(WidgetTester t, Widget Function(Sesion) formulario, String boton) async {
+    await abrir(t, formulario, rol: Rol.liderZona);
+    expect(find.text('Cambiar'), findsNothing);
+    expect(find.text('Zona 1').hitTestable(), findsOneWidget);
+    await cerrar(t);
+    await abrir(t, formulario, rol: Rol.liderZona, zona: null);
+    expect(find.text('Sin zona'), findsOneWidget);
+    await tocar(t, boton);
+    expect(repo.enviados, 0);
+    expect(find.text('Elija la zona').hitTestable(), findsOneWidget);
   }
 
   /// Dos toques antes del siguiente cuadro.
@@ -543,6 +583,14 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('si el punto cambia la zona, lo dice', (t) async {
+      await abrir(t, hogar);
+      await minimo(t);
+      await avisaCambioDeZona(t, () async {});
+    });
+
+    testWidgets('con zona fija la muestra como texto', (t) => zonaFija(t, hogar, 'Guardar hogar'));
+
     testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
       await abrir(t, hogar);
       await minimo(t);
@@ -703,6 +751,14 @@ void main() {
       expect(marcado(t), isNull);
       expect(find.text('Buscando ubicación...'), findsNothing);
     });
+
+    testWidgets('si el punto cambia la zona, lo dice', (t) async {
+      await abrir(t, amigo);
+      await escribir(t, 'Nombre completo', 'Luis Gil');
+      await avisaCambioDeZona(t, () => tocar(t, 'Dirección y familia'));
+    });
+
+    testWidgets('con zona fija la muestra como texto', (t) => zonaFija(t, amigo, 'Guardar amigo'));
 
     testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
       await abrir(t, amigo);

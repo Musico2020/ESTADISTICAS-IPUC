@@ -28,6 +28,8 @@ class _FormularioPersonaState extends State<FormularioPersona> {
   LatLng? _ubicacion;
   // Solo para mostrarla: la ficha no guarda la precisión.
   int? _precision;
+  /// El último punto cambió la zona, y la persona no la ha elegido después.
+  bool _zonaPorPunto = false;
   bool _enfermo = false;
   bool _oracion = false;
   bool _entrego = false;
@@ -85,7 +87,7 @@ class _FormularioPersonaState extends State<FormularioPersona> {
     setState(() {
       _ubicacion = null;
       _precision = null;
-      _enfermo = _oracion = _entrego = false;
+      _enfermo = _oracion = _entrego = _zonaPorPunto = false;
       _estado = 'nuevo';
       _errores = {};
       _vuelta++;
@@ -93,11 +95,12 @@ class _FormularioPersonaState extends State<FormularioPersona> {
   }
 
   void _ubicar(LatLng p, [int? precision]) {
-    final zona = zonaDePunto(widget.sesion.misZonas, p);
+    final zona = widget.sesion.eligeZona ? zonaDePunto(widget.sesion.misZonas, p) : null;
     setState(() {
       _ubicacion = p;
       _precision = precision;
-      if (widget.sesion.eligeZona && zona != null) {
+      _zonaPorPunto = zona != null && zona.id != _zona;
+      if (zona != null) {
         _zona = zona.id;
         _errores = {..._errores}..remove('zona');
       }
@@ -180,15 +183,18 @@ class _FormularioPersonaState extends State<FormularioPersona> {
       guardar: _guardar,
       guardarOtro: _corrigiendo ? null : () => _guardar(otro: true),
       hijos: [
-        LineaContexto(
-          texto: zona.isEmpty ? 'Elija la zona' : zona,
-          abierta: _zona == null,
-          conError: _errores.containsKey('zona'),
-          hijos: [
-            SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: s.eligeZona, error: _errores['zona'],
-                alCambiar: (z) { _vigencia.value++; setState(() { _zona = z; _errores.remove('zona'); }); }),
-          ],
-        ),
+        if (!s.eligeZona)
+          ZonaFija(zona, error: _errores['zona'])
+        else
+          LineaContexto(
+            texto: zona.isEmpty ? 'Elija la zona' : zona,
+            abierta: _zona == null,
+            conError: _errores.containsKey('zona'),
+            hijos: [
+              SelectorZona(zonas: s.misZonas, valor: _zona, puedeElegir: true, error: _errores['zona'],
+                  alCambiar: (z) { _vigencia.value++; setState(() { _zona = z; _zonaPorPunto = false; _errores.remove('zona'); }); }),
+            ],
+          ),
         Seccion('Datos del amigo', [
           campo('nombre', 'Nombre completo'),
           campo('edad', 'Edad (opcional)', numero: true),
@@ -200,9 +206,10 @@ class _FormularioPersonaState extends State<FormularioPersona> {
           abierto: tiene(['direccion', 'familia']) || (r != null && _ubicacion != null),
           hijos: [
             campo('direccion', 'Dirección', ayuda: 'Ej: Calle 17 # 20-15', foco: _focoDireccion),
-            BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, hayPunto: _ubicacion != null, foco: _focoDireccion, vigencia: _vigencia, alUbicar: _ubicar),
+            BotonDireccion(direccion: _c['direccion']!, buscar: s.repo.ubicarDireccion, punto: _ubicacion, foco: _focoDireccion, vigencia: _vigencia, alUbicar: _ubicar),
             BotonUbicacion(buscando: _gps, ubicacion: _ubicacion, precision: _precision, alTocar: _usarGps, opcional: true),
             MapaConCasa(repo: s.repo, zonas: s.misZonas, marcador: _ubicacion, alTocar: (p) { _vigencia.value++; _ubicar(p); }, alto: 200),
+            if (_zonaPorPunto) Aviso(avisoCambioZona(zona), bien: false),
             const SizedBox(height: 14),
             campo('familia', 'Familia', lineas: 2),
           ],

@@ -31,8 +31,10 @@ class _Repo extends Repositorio {
   Future<List<CasaReciente>> casasDeCultos(String zona) async => casas;
   @override
   Future<({List<Sugerencia> hermanos, List<Sugerencia> amigos})> nombresConocidos(String zona) async => (hermanos: <Sugerencia>[], amigos: <Sugerencia>[]);
+  /// Cómo contesta la búsqueda de la casa de un punto. Sin valor, ninguna casa dibujada.
+  Future<({List<LatLng>? contorno, String fuente})> Function(LatLng)? casa;
   @override
-  Future<({List<LatLng>? contorno, String fuente})> casaEn(LatLng p) async => (contorno: null, fuente: 'estimada');
+  Future<({List<LatLng>? contorno, String fuente})> casaEn(LatLng p) => casa?.call(p) ?? Future.value((contorno: null, fuente: 'estimada'));
   @override
   Future<({LatLng? punto, String mensaje})> ubicarDireccion(String texto) {
     busquedas++;
@@ -640,6 +642,126 @@ void main() {
     expect(find.text(pregunta), findsNothing);
   });
 
+
+  void marcar(WidgetTester t, LatLng p) => t.widget<MapaBase>(find.byType(MapaBase)).alTocar!(p);
+
+  testWidgets('si el punto cambia la zona se dice debajo del mapa, hasta que deja de ser así', (t) async {
+    final cambio = find.textContaining('La casa queda en');
+    await abrir(t);
+    marcar(t, _enZona1);
+    await t.pumpAndSettle();
+    expect(cambio, findsNothing);
+    Future<void> pasarALaZona2() async {
+      marcar(t, _enZona2);
+      await t.pumpAndSettle();
+      expect(find.text('La casa queda en Zona 2: se guardará en esa zona.'), findsOneWidget);
+      expect(find.textContaining('fuera de'), findsNothing);
+    }
+
+    Future<void> volverAMano() async {
+      t.widget<SelectorZona>(find.byType(SelectorZona)).alCambiar('z1');
+      await t.pumpAndSettle();
+      expect(cambio, findsNothing);
+      expect(find.textContaining('fuera de Zona 1'), findsOneWidget);
+    }
+
+    await pasarALaZona2();
+    expect(t.getRect(cambio).top, greaterThan(t.getRect(find.byType(MapaBase)).bottom));
+    // Otro punto de la misma zona ya no la cambia.
+    marcar(t, const LatLng(10.006, -73.895));
+    await t.pumpAndSettle();
+    expect(cambio, findsNothing);
+    await pulsar(t, find.text('Cambiar'));
+    await volverAMano();
+    await pasarALaZona2();
+    await volverAMano();
+    await pasarALaZona2();
+    await pulsar(t, find.text('Carrera 21 # 17-08'));
+    expect(cambio, findsNothing);
+    await volverAMano();
+    await pasarALaZona2();
+    await pulsar(t, find.text('Guardar y registrar otro'));
+    expect(repo.culto!['zona_id'], 'z2');
+    expect(cambio, findsNothing);
+  });
+
+  testWidgets('con zona fija, un punto de otra zona solo avisa que queda fuera', (t) async {
+    await abrir(t, rol: Rol.liderZona);
+    marcar(t, _enZona2);
+    await t.pumpAndSettle();
+    expect(find.textContaining('La casa queda en'), findsNothing);
+    expect(find.textContaining('fuera de Zona 1'), findsOneWidget);
+  });
+
+  testWidgets('junto a los nombres se ve la suma, y los totales cuentan el nombre escrito sin agregar', (t) async {
+    await abrir(t);
+    await escribir(t, find.descendant(of: find.byType(Contador).first, matching: find.byType(TextField)), '10');
+    await pulsar(t, find.text('Nombres de asistentes'));
+    expect(find.textContaining('Se suman a los números'), findsNothing);
+    await escribir(t, campo('Nombre del hermano'), 'Ana Ruiz');
+    expect(find.text('Se suman a los números de arriba: 10 sin nombre + 1 con nombre = 11 hermanos.'), findsOneWidget);
+    expect(find.text('11 personas'), findsOneWidget);
+    await pulsar(t, find.byTooltip('Agregar').first);
+    expect(find.text('11 personas'), findsOneWidget);
+    // Repetido: al guardar no entra, así que tampoco cuenta.
+    await escribir(t, campo('Nombre del hermano'), 'ana ruiz');
+    expect(find.text('11 personas'), findsOneWidget);
+    await escribir(t, campo('Nombre del hermano'), 'Beto Paz');
+    await escribir(t, campo('Nombre del amigo'), 'Luis Gil');
+    expect(find.text('Se suman a los números de arriba: 10 sin nombre + 2 con nombre = 12 hermanos.'), findsOneWidget);
+    expect(find.text('Se suman a los números de arriba: 0 sin nombre + 1 con nombre = 1 amigo.'), findsOneWidget);
+    expect(find.text('Total: 12 hermanos y 1 amigo'), findsOneWidget);
+    expect(find.text('13 personas'), findsOneWidget);
+    await pulsar(t, find.text('Calle 18B # 19-30'));
+    await pulsar(t, find.text('Guardar culto'));
+    expect(repo.culto!['hermanos_sin_nombre'], 10);
+    expect(repo.asistentes, hasLength(3));
+  });
+
+  testWidgets('«Ubicada como» se quita al escribir otra dirección, elegir otra casa o mover el punto', (t) async {
+    const ubicada = 'Ubicada como «Calle 9 # 1-2».';
+    Future<void> ubicar() async {
+      await escribir(t, campo('Dirección de la casa'), 'Calle 9 # 1-2');
+      await pulsar(t, find.text('Ubicar esta dirección'));
+      repo.busqueda!.complete((punto: _enZona1, mensaje: ubicada));
+      await t.pumpAndSettle();
+      expect(find.text(ubicada), findsOneWidget);
+    }
+
+    await abrir(t);
+    await ubicar();
+    await escribir(t, campo('Dirección de la casa'), 'Calle 9 # 1-25');
+    expect(find.text(ubicada), findsNothing);
+    await ubicar();
+    await pulsar(t, find.text('Carrera 21 # 17-08'));
+    expect(find.text(ubicada), findsNothing);
+    await ubicar();
+    marcar(t, const LatLng(10.006, -73.994));
+    await t.pump();
+    expect(find.text(ubicada), findsNothing);
+  });
+
+  for (final (caso, respuesta) in [
+    ('tarda', (LatLng _) => Completer<({List<LatLng>? contorno, String fuente})>().future),
+    ('falla', (LatLng _) => Future<({List<LatLng>? contorno, String fuente})>.error(Exception('sin red'))),
+  ]) {
+    testWidgets('si la búsqueda de la casa $caso, no queda resaltada la del punto anterior', (t) async {
+      MapaBase mapa() => t.widget<MapaBase>(find.byType(MapaBase));
+      repo.casa = (_) async => (contorno: const [LatLng(10.0049, -73.9951), LatLng(10.0049, -73.9949), LatLng(10.0051, -73.9949)], fuente: 'microsoft');
+      await abrir(t);
+      marcar(t, _enZona1);
+      await t.pumpAndSettle();
+      expect(mapa().casaMarcador, isNotNull);
+      expect(find.textContaining('Casa detectada'), findsOneWidget);
+      repo.casa = respuesta;
+      marcar(t, const LatLng(10.006, -73.994));
+      await t.pumpAndSettle();
+      // Sin casa, el mapa pinta la marca del punto.
+      expect(mapa().casaMarcador, isNull);
+      expect(mapa().marcador, const LatLng(10.006, -73.994));
+      expect(find.textContaining('Casa detectada'), findsNothing);
+    });
+  }
 
   for (final (nombre, segundo) in [('dos toques en «Guardar culto»', 'Guardar culto'), ('un toque en cada botón de guardar', 'Guardar y registrar otro')]) {
     testWidgets('$nombre antes del siguiente cuadro guardan una sola vez', (t) async {
