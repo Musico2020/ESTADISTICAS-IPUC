@@ -1,41 +1,31 @@
 "use client";
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  ClipboardList,
-  PlusCircle,
-  Filter,
-  Calendar,
-  Layers,
-  User,
-  Users,
-  ChevronRight,
-  ChevronLeft,
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  Inbox,
-} from "lucide-react";
+import { AlertTriangle, ClipboardList, PlusCircle } from "lucide-react";
+import { Vacio } from "@/components/ui/Datos";
+import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
+import { filtrarFilas, TOPE } from "@/lib/tabla";
 import type { Zona } from "@/lib/tipos";
 
-const TAMANO = 20;
 type Fila = {
-  id: string;
-  fecha_jornada: string;
-  responsable_nombre: string;
-  personas_contactadas: number | null;
-  manzanas_pendientes: boolean;
-  zonas: { nombre: string } | null;
+  id: string; fecha_jornada: string; responsable_nombre: string; hogares_visitados: number | null; personas_contactadas: number | null;
+  manzanas_pendientes: boolean; zonas: { nombre: string } | null;
 };
 
+const suma = (de: (f: Fila) => number | null) => (filas: Fila[]) => filas.reduce((a, f) => a + (de(f) ?? 0), 0);
+const COLUMNAS: Columna<Fila>[] = [
+  { titulo: "Fecha", celda: (f) => <Link className="enlace-celda" href={`/reportes/${f.id}`} style={{ whiteSpace: "nowrap" }}>{f.fecha_jornada}</Link>, orden: (f) => f.fecha_jornada },
+  { titulo: "Zona", celda: (f) => <span className="zona-etiqueta">{f.zonas?.nombre ?? "Sin zona"}</span>, orden: (f) => f.zonas?.nombre ?? null },
+  { titulo: "Responsable", celda: (f) => f.responsable_nombre, orden: (f) => f.responsable_nombre },
+  { titulo: "Hogares", numero: true, celda: (f) => f.hogares_visitados, orden: (f) => f.hogares_visitados, total: suma((f) => f.hogares_visitados) },
+  { titulo: "Personas", numero: true, celda: (f) => f.personas_contactadas, orden: (f) => f.personas_contactadas, total: suma((f) => f.personas_contactadas) },
+  { titulo: "Mapa", celda: (f) => <span className={`badge ${f.manzanas_pendientes ? "badge-aviso" : "badge-exito"}`}>{f.manzanas_pendientes ? "Falta marcar manzanas" : "Completo"}</span>, orden: (f) => (f.manzanas_pendientes ? 0 : 1) },
+];
+
 export default function PaginaReportes() {
-  return (
-    <Suspense fallback={<p className="tenue">Cargando reportes...</p>}>
-      <ListaReportes />
-    </Suspense>
-  );
+  return <Suspense fallback={<p className="tenue">Cargando reportes...</p>}><ListaReportes /></Suspense>;
 }
 
 function ListaReportes() {
@@ -45,261 +35,70 @@ function ListaReportes() {
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [pendientes, setPendientes] = useState(parametros.get("pendientes") === "1");
-  const [pagina, setPagina] = useState(0);
-  const [filas, setFilas] = useState<Fila[]>([]);
-  const [total, setTotal] = useState(0);
-  const [cargando, setCargando] = useState(true);
+  const [busqueda, setBusqueda] = useState("");
+  const [filas, setFilas] = useState<Fila[] | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    void crearClienteNavegador()
-      .from("zonas")
-      .select("*")
-      .order("numero")
-      .then(({ data }) => setZonas((data ?? []) as Zona[]));
+    void crearClienteNavegador().from("zonas").select("*").order("numero").then(({ data }) => setZonas((data ?? []) as Zona[]));
   }, []);
 
   useEffect(() => {
-    setCargando(true);
-    let consulta = crearClienteNavegador()
-      .from("reportes")
-      .select("id,fecha_jornada,responsable_nombre,personas_contactadas,manzanas_pendientes,zonas(nombre)", { count: "exact" })
-      .order("fecha_jornada", { ascending: false })
-      .range(pagina * TAMANO, pagina * TAMANO + TAMANO - 1);
-
-    if (zona) consulta = consulta.eq("zona_id", zona);
-    if (desde) consulta = consulta.gte("fecha_jornada", desde);
-    if (hasta) consulta = consulta.lte("fecha_jornada", hasta);
-    if (pendientes) consulta = consulta.eq("manzanas_pendientes", true);
-
-    void consulta.then(({ data, count, error: fallo }) => {
-      setCargando(false);
+    let vigente = true;
+    let c = crearClienteNavegador().from("reportes")
+      .select("id,fecha_jornada,responsable_nombre,hogares_visitados,personas_contactadas,manzanas_pendientes,zonas(nombre)")
+      .order("fecha_jornada", { ascending: false }).order("creado_en", { ascending: false }).limit(TOPE);
+    if (zona) c = c.eq("zona_id", zona);
+    if (desde) c = c.gte("fecha_jornada", desde);
+    if (hasta) c = c.lte("fecha_jornada", hasta);
+    if (pendientes) c = c.eq("manzanas_pendientes", true);
+    void c.then(({ data, error: fallo }) => {
+      if (!vigente) return;
       setError(!!fallo);
       setFilas((data ?? []) as unknown as Fila[]);
-      setTotal(count ?? 0);
     });
-  }, [zona, desde, hasta, pendientes, pagina]);
+    return () => { vigente = false; };
+  }, [zona, desde, hasta, pendientes]);
 
-  const filtrar = <T,>(f: (v: T) => void) => (v: T) => {
-    setPagina(0);
-    f(v);
-  };
-
-  const limpiarFiltros = () => {
-    setZona("");
-    setDesde("");
-    setHasta("");
-    setPendientes(false);
-    setPagina(0);
-  };
-
-  const totalPaginas = Math.ceil(total / TAMANO);
+  const visibles = useMemo(() => filtrarFilas(filas ?? [], busqueda, (f) => `${f.responsable_nombre} ${f.zonas?.nombre ?? ""}`), [filas, busqueda]);
+  const conFiltros = !!(zona || desde || hasta || pendientes || busqueda);
+  const limpiar = () => { setZona(""); setDesde(""); setHasta(""); setPendientes(false); setBusqueda(""); };
 
   return (
     <div className="pila">
-      {/* Encabezado */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
+      <div className="cabecera">
         <div>
-          <h1>
-            <ClipboardList size={28} style={{ color: "var(--marca)" }} />
-            <span>Bitácora de Reportes</span>
-          </h1>
-          <p className="tenue">
-            Historial de jornadas y actividades evangelísticas registradas
-          </p>
+          <h1><ClipboardList size={28} /><span>Reportes de evangelismo</span></h1>
+          <p className="tenue">Las jornadas registradas en cada zona</p>
         </div>
-        <Link href="/nuevo-reporte" className="boton">
-          <PlusCircle size={18} />
-          <span>Nuevo reporte</span>
-        </Link>
+        <Link href="/nuevo-reporte" className="boton"><PlusCircle size={18} /><span>Registrar jornada</span></Link>
       </div>
 
-      {/* Barra de Filtros */}
-      <div className="tarjeta pila" style={{ padding: 18 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: "0.85rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--tenue)", display: "flex", alignItems: "center", gap: 6 }}>
-            <Filter size={15} /> Filtros de búsqueda
-          </span>
-          {(zona || desde || hasta || pendientes) && (
-            <button
-              type="button"
-              onClick={limpiarFiltros}
-              className="boton secundario"
-              style={{ minHeight: 32, padding: "4px 10px", fontSize: "0.8rem" }}
-            >
-              <RotateCcw size={13} />
-              <span>Limpiar filtros</span>
-            </button>
-          )}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-          <div className="campo">
-            <span><Layers size={14} /> Zona</span>
-            <select value={zona} onChange={(e) => filtrar(setZona)(e.target.value)}>
-              <option value="">Todas las zonas</option>
-              {zonas.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="campo">
-            <span><Calendar size={14} /> Desde</span>
-            <input type="date" value={desde} onChange={(e) => filtrar(setDesde)(e.target.value)} />
-          </div>
-
-          <div className="campo">
-            <span><Calendar size={14} /> Hasta</span>
-            <input type="date" value={hasta} onChange={(e) => filtrar(setHasta)(e.target.value)} />
-          </div>
-
-          <div style={{ display: "flex", alignItems: "flex-end" }}>
-            <label className={`casilla ${pendientes ? "casilla-activa" : ""}`} style={{ width: "100%", margin: 0 }}>
-              <input
-                type="checkbox"
-                checked={pendientes}
-                onChange={(e) => filtrar(setPendientes)(e.target.checked)}
-              />
-              <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>Solo pendientes de marcar</span>
-            </label>
-          </div>
-        </div>
+      <div className="filtros">
+        <Buscador valor={busqueda} alCambiar={setBusqueda} ayuda="Buscar por responsable" />
+        <label className="campo"><span>Zona</span>
+          <select value={zona} onChange={(e) => setZona(e.target.value)}>
+            <option value="">Todas mis zonas</option>
+            {zonas.map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
+          </select>
+        </label>
+        <label className="campo"><span>Desde</span><input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>
+        <label className="campo"><span>Hasta</span><input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>
+        <label className={`casilla ${pendientes ? "casilla-activa" : ""}`}>
+          <input type="checkbox" checked={pendientes} onChange={(e) => setPendientes(e.target.checked)} /><span>Solo por marcar en el mapa</span>
+        </label>
+        {conFiltros && <button type="button" className="boton fantasma" onClick={limpiar}>Quitar filtros</button>}
       </div>
 
-      {/* Resultados */}
-      {error && (
-        <div className="aviso" role="alert">
-          <AlertTriangle size={18} />
-          <span>No se pudieron cargar los reportes. Intente recargar la página.</span>
-        </div>
-      )}
+      {error && <p className="aviso" role="alert"><AlertTriangle size={18} /><span>No se pudieron cargar los reportes. Recargue la página.</span></p>}
+      {(filas?.length ?? 0) >= TOPE && <AvisoTope que="reportes" />}
 
-      {!cargando && filas.length === 0 && !error && (
-        <div className="tarjeta" style={{ textAlign: "center", padding: "48px 24px" }}>
-          <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--superficie-tenue)", margin: "0 auto 16px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--tenue)" }}>
-            <Inbox size={28} />
-          </div>
-          <h2 style={{ fontSize: "1.1rem", justifyContent: "center", marginBottom: 6 }}>
-            No se encontraron reportes
-          </h2>
-          <p className="tenue" style={{ maxWidth: 400, margin: "0 auto 18px" }}>
-            No hay registros que coincidan con los filtros seleccionados o aún no se han creado reportes en este período.
-          </p>
-          <Link href="/nuevo-reporte" className="boton">
-            <PlusCircle size={16} />
-            <span>Crear primer reporte</span>
-          </Link>
-        </div>
-      )}
-
-      {filas.length > 0 && (
-        <div className="pila">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px" }}>
-            <span className="tenue" style={{ fontSize: "0.85rem" }}>
-              Mostrando <b>{filas.length}</b> de <b>{total}</b> reportes
-            </span>
-          </div>
-
-          <div className="tabla-envoltura">
-            <table>
-              <thead>
-                <tr>
-                  <th>Fecha de jornada</th>
-                  <th>Zona asignada</th>
-                  <th>Responsable</th>
-                  <th className="numero">Personas</th>
-                  <th>Estado cartográfico</th>
-                  <th style={{ textAlign: "right" }}>Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filas.map((f) => (
-                  <tr key={f.id}>
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <Calendar size={15} style={{ color: "var(--tenue)" }} />
-                        <span style={{ fontWeight: 600 }}>{f.fecha_jornada}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className="badge badge-marca">
-                        {f.zonas?.nombre ?? "Sin zona"}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ width: 26, height: 26, borderRadius: "50%", background: "var(--superficie-tenue)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, color: "var(--texto-secundario)" }}>
-                          <User size={14} />
-                        </div>
-                        <span>{f.responsable_nombre}</span>
-                      </div>
-                    </td>
-                    <td className="numero">
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700 }}>
-                        <Users size={14} style={{ color: "var(--tenue)" }} />
-                        <span>{f.personas_contactadas ?? "-"}</span>
-                      </div>
-                    </td>
-                    <td>
-                      {f.manzanas_pendientes ? (
-                        <span className="badge badge-aviso">
-                          <span className="punto-estado punto-aviso" />
-                          <span>Falta marcar manzanas</span>
-                        </span>
-                      ) : (
-                        <span className="badge badge-exito">
-                          <span className="punto-estado punto-exito" />
-                          <span>Completo</span>
-                        </span>
-                      )}
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      <Link
-                        href={`/reportes/${f.id}`}
-                        className="boton secundario"
-                        style={{ minHeight: 34, padding: "4px 12px", fontSize: "0.82rem" }}
-                      >
-                        <span>Ver</span>
-                        <ChevronRight size={14} />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Paginación */}
-          {totalPaginas > 1 && (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 8 }}>
-              <button
-                type="button"
-                className="boton secundario"
-                disabled={pagina === 0}
-                onClick={() => setPagina((p) => Math.max(0, p - 1))}
-              >
-                <ChevronLeft size={16} />
-                <span>Anterior</span>
-              </button>
-              <span className="tenue" style={{ fontSize: "0.85rem" }}>
-                Página <b>{pagina + 1}</b> de <b>{totalPaginas}</b>
-              </span>
-              <button
-                type="button"
-                className="boton secundario"
-                disabled={pagina + 1 >= totalPaginas}
-                onClick={() => setPagina((p) => p + 1)}
-              >
-                <span>Siguiente</span>
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {filas === null ? <p className="tenue">Cargando reportes...</p>
+        : <TablaDatos nombre="Reportes de evangelismo" columnas={COLUMNAS} filas={visibles} inicial={{ titulo: "Fecha", descendente: true }}
+            reinicio={[busqueda, zona, desde, hasta, pendientes].join("|")}
+            vacio={!error && <Vacio icono={<ClipboardList size={26} />}
+              titulo={conFiltros ? "Ningún reporte coincide con los filtros" : "Todavía no hay reportes"}
+              texto={conFiltros ? "Quite algún filtro." : "Registre la primera jornada con el botón de arriba."} />} />}
     </div>
   );
 }

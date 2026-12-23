@@ -144,19 +144,19 @@ export default function DetalleReporte() {
     <div className="pila">
       {/* Navegación y Acciones */}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <Link href="/reportes" className="boton secundario" style={{ minHeight: 38, padding: "6px 14px", fontSize: "0.85rem" }}>
+        <Link href="/reportes" className="boton secundario">
           <ArrowLeft size={16} />
           <span>Volver a reportes</span>
         </Link>
         <div className="fila">
           {puedeEditar && (
-            <button className="boton" onClick={() => setEditando(true)} style={{ minHeight: 38, padding: "6px 14px", fontSize: "0.85rem" }}>
+            <button className="boton" onClick={() => setEditando(true)}>
               <Edit3 size={15} />
               <span>Editar</span>
             </button>
           )}
           {esAdmin && (
-            <button className="boton peligro" onClick={() => void eliminar()} style={{ minHeight: 38, padding: "6px 14px", fontSize: "0.85rem" }}>
+            <button className="boton peligro" onClick={() => void eliminar()}>
               <Trash2 size={15} />
               <span>Eliminar</span>
             </button>
@@ -184,7 +184,7 @@ export default function DetalleReporte() {
           )}
         </div>
         <h1 style={{ fontSize: "1.6rem", marginTop: 4, marginBottom: 8 }}>
-          Jornada Evangelística en {r.zonas?.nombre}
+          Jornada de evangelismo en {r.zonas?.nombre}
         </h1>
         <p className="tenue" style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
           <span><b>Responsable:</b> {texto(r.responsable_nombre)}</span>

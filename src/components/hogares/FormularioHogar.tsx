@@ -83,7 +83,11 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
     setEnviando(true);
     const { data, error } = await crearClienteNavegador().rpc("guardar_hogar", aParametrosHogar(d));
     setEnviando(false);
-    if (error || !data) { setAviso(FALLO_GUARDAR); return; }
+    if (error || !data) {
+      const sinPermiso = d.id ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar este hogar.";
+      setAviso(error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
+      return;
+    }
     if (!otro) { alGuardar(data as string); return; }
     const vacio = hogarVacio(d.zona_id, cultoId);
     setD(vacio);

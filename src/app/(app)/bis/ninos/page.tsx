@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Baby, Search, Radio, AlertTriangle, School, HeartPulse, Church, Home } from "lucide-react";
+import { Baby, Radio, AlertTriangle, School, HeartPulse, Church, Home } from "lucide-react";
 import { Avatar, Etiquetas, Indicador, Vacio } from "@/components/ui/Datos";
+import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
+import { filtrarFilas, TOPE } from "@/lib/tabla";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
 
@@ -24,6 +26,7 @@ export default function NinosBis() {
   const [rango, setRango] = useState<keyof typeof RANGOS>("");
   const [busqueda, setBusqueda] = useState("");
   const [error, setError] = useState(false);
+  const [cargado, setCargado] = useState(false);
 
   useEffect(() => {
     void crearClienteNavegador().from("zonas").select("*").order("numero").then(({ data }) => setZonas((data ?? []) as Zona[]));
@@ -32,14 +35,14 @@ export default function NinosBis() {
   const cargar = useCallback(async () => {
     let c = crearClienteNavegador().from("personas")
       .select("id,zona_id,nombre,edad,parentesco,colegio,grado,salud,talla,escuela_dominical,enfermo,pide_oracion,entrego_vida,estado_seguimiento,hogares(id,familia,direccion,calamidad)")
-      .eq("tipo", "integrante").lt("edad", 18).order("nombre").limit(1000);
+      .eq("tipo", "integrante").lt("edad", 18).order("creado_en", { ascending: false }).limit(TOPE);
     if (zona) c = c.eq("zona_id", zona);
     if (rango) { const [a, b] = rango.split("-").map(Number); c = c.gte("edad", a).lte("edad", b); }
-    if (busqueda.trim()) c = c.ilike("nombre", `%${busqueda.trim()}%`);
     const { data, error: fallo } = await c;
     setError(!!fallo);
     setNinos((data ?? []) as unknown as Nino[]);
-  }, [zona, rango, busqueda]);
+    setCargado(true);
+  }, [zona, rango]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga al entrar y al cambiar los filtros
@@ -47,7 +50,18 @@ export default function NinosBis() {
   }, [cargar]);
   const enVivo = useTiempoReal("personas", cargar);
   const nombreZona = useCallback((id: string) => zonas.find((z) => z.id === id)?.nombre ?? "", [zonas]);
-  const estudian = useMemo(() => ninos.filter((n) => n.colegio).length, [ninos]);
+  const visibles = useMemo(() => filtrarFilas(ninos, busqueda, (n) => `${n.nombre} ${n.hogares?.familia ?? ""} ${n.colegio ?? ""}`), [ninos, busqueda]);
+  const columnas = useMemo<Columna<Nino>[]>(() => [
+    { titulo: "Niño", celda: (n) => <Link href={`/bis/ninos/${n.id}`} className="quien"><Avatar nombre={n.nombre} /><span><b>{n.nombre}</b><small>{[n.parentesco, nombreZona(n.zona_id)].filter(Boolean).join(", ")}</small></span></Link>, orden: (n) => n.nombre },
+    { titulo: "Edad", numero: true, celda: (n) => n.edad, orden: (n) => n.edad },
+    { titulo: "Hogar", celda: (n) => (n.hogares ? <Link className="enlace-celda" href={`/bis/${n.hogares.id}`}>{n.hogares.familia}</Link> : null), orden: (n) => n.hogares?.familia ?? null },
+    { titulo: "Colegio", celda: (n) => (n.colegio ? <>{n.colegio}{n.grado && <small>{n.grado}</small>}</> : null), orden: (n) => n.colegio },
+    { titulo: "Situación", celda: (n) => <Etiquetas fila={n} /> },
+    { titulo: "Seguimiento", celda: (n) => <span className="badge badge-tenue">{ETIQUETA_ESTADO[n.estado_seguimiento]}</span>, orden: (n) => ETIQUETA_ESTADO[n.estado_seguimiento] },
+  ], [nombreZona]);
+  const estudian = visibles.filter((n) => n.colegio).length;
+  const dominical = visibles.filter((n) => n.escuela_dominical).length;
+  const conSalud = visibles.filter((n) => n.enfermo || n.salud).length;
 
   return (
     <div className="pila">
@@ -59,11 +73,8 @@ export default function NinosBis() {
         <Link href="/bis/nuevo" className="boton"><Home size={18} /><span>Registrar hogar</span></Link>
       </div>
 
-      <div className="tarjeta filtros">
-        <label className="campo" style={{ flex: "1 1 220px" }}>
-          <span><Search size={14} /> Buscar por nombre</span>
-          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Escriba un nombre" />
-        </label>
+      <div className="filtros">
+        <Buscador valor={busqueda} alCambiar={setBusqueda} ayuda="Buscar por nombre, familia o colegio" />
         <label className="campo">
           <span>Edad</span>
           <select value={rango} onChange={(e) => setRango(e.target.value as keyof typeof RANGOS)}>
@@ -82,34 +93,20 @@ export default function NinosBis() {
 
       {error && <p className="aviso" role="alert"><AlertTriangle size={18} /><span>No se pudieron cargar los niños.</span></p>}
 
+      {ninos.length >= TOPE && <AvisoTope que="niños" />}
+
       <div className="rejilla-kpi">
-        <Indicador seccion="vis" icono={<Baby size={18} />} valor={ninos.length} texto="Niños y jóvenes" />
+        <Indicador seccion="vis" icono={<Baby size={18} />} valor={visibles.length} texto={visibles.length === 1 ? "Niño o joven" : "Niños y jóvenes"} />
         <Indicador seccion="evangelismo" icono={<School size={18} />} valor={estudian} texto="Con colegio registrado" />
-        <Indicador seccion="cultos" icono={<Church size={18} />} valor={ninos.filter((n) => n.escuela_dominical).length} texto="En escuela dominical" />
-        <Indicador seccion="casos" icono={<HeartPulse size={18} />} valor={ninos.filter((n) => n.enfermo || n.salud).length} texto="Con salud o necesidad especial" />
+        <Indicador seccion="cultos" icono={<Church size={18} />} valor={dominical} texto="En escuela dominical" />
+        <Indicador seccion="casos" icono={<HeartPulse size={18} />} valor={conSalud} texto="Con salud o necesidad especial" />
       </div>
 
-      {ninos.length === 0 ? (
-        <Vacio icono={<Baby size={26} />} titulo="No hay niños con estos filtros" texto="Los niños aparecen aquí al registrarlos como integrantes de un hogar BIS." />
-      ) : (
-        <div className="tabla-envoltura">
-          <table>
-            <thead><tr><th>Niño</th><th className="numero">Edad</th><th>Hogar</th><th>Colegio</th><th>Situación</th><th>Seguimiento</th></tr></thead>
-            <tbody>
-              {ninos.map((n) => (
-                <tr key={n.id}>
-                  <td><Link href={`/bis/ninos/${n.id}`} className="quien"><Avatar nombre={n.nombre} /><span><b>{n.nombre}</b><small>{n.parentesco ?? ""} · {nombreZona(n.zona_id)}</small></span></Link></td>
-                  <td className="numero">{n.edad}</td>
-                  <td>{n.hogares ? <Link href={`/bis/${n.hogares.id}`}>{n.hogares.familia}</Link> : "-"}</td>
-                  <td>{n.colegio ? `${n.colegio}${n.grado ? ` · ${n.grado}` : ""}` : <span className="tenue">-</span>}</td>
-                  <td><Etiquetas fila={n} /></td>
-                  <td><span className="badge badge-tenue">{ETIQUETA_ESTADO[n.estado_seguimiento]}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <TablaDatos nombre="BIS niños" columnas={columnas} filas={visibles} inicial={{ titulo: "Niño", descendente: false }}
+        reinicio={[busqueda, zona, rango].join("|")}
+        vacio={cargado && !error && <Vacio icono={<Baby size={26} />}
+          titulo={ninos.length ? "Ningún niño coincide con la búsqueda" : zona || rango ? "No hay niños con estos filtros" : "Todavía no hay niños"}
+          texto={ninos.length ? "Pruebe con menos palabras." : "Los niños aparecen aquí al registrarlos como integrantes de un hogar BIS."} />} />
     </div>
   );
 }

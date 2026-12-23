@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
@@ -13,14 +13,15 @@ import {
   Layers,
   Search,
   CheckCircle2,
-  XCircle,
   AlertCircle,
-  Power,
 } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
+import { Avatar, Vacio } from "@/components/ui/Datos";
+import TablaDatos, { Buscador, type Columna } from "@/components/ui/TablaDatos";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import type { Manzana, Perfil, Rol, Sector, Zona } from "@/lib/tipos";
 import { ETIQUETA_ROL } from "@/lib/roles";
+import { filtrarFilas } from "@/lib/tabla";
 
 const NUEVO = { usuario: "", password: "", nombre_completo: "", rol: "lider_zona" as Rol, zona_id: "", sector_id: "" };
 
@@ -36,6 +37,9 @@ export default function PaginaAdministracion() {
   const [busqueda, setBusqueda] = useState("");
   const [manzanas, setManzanas] = useState<Manzana[]>([]);
   const [guardando, setGuardando] = useState(false);
+  const [busquedaUsuario, setBusquedaUsuario] = useState("");
+  const [cambiando, setCambiando] = useState<string[]>([]);
+  const enCurso = useRef(new Set<string>());
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
@@ -78,10 +82,16 @@ export default function PaginaAdministracion() {
     void cargar();
   }
 
+  // El botón queda deshabilitado hasta que la lista se vuelve a cargar; la referencia frena además dos toques seguidos.
   async function alternarActivo(p: Perfil) {
+    if (enCurso.current.has(p.id)) return;
+    enCurso.current.add(p.id);
+    setCambiando((l) => [...l, p.id]);
     const { error } = await crearClienteNavegador().from("perfiles").update({ activo: !p.activo }).eq("id", p.id);
     if (error) setMensaje("No se pudo actualizar el estado del usuario.");
-    void cargar();
+    await cargar();
+    enCurso.current.delete(p.id);
+    setCambiando((l) => l.filter((x) => x !== p.id));
   }
 
   async function buscar(e: FormEvent) {
@@ -105,6 +115,14 @@ export default function PaginaAdministracion() {
   }
 
   const nombreZona = (id: string | null) => zonas.find((z) => z.id === id)?.nombre ?? "Todas las zonas";
+  const alcance = (p: Perfil) => (p.sector_id ? `Sector ${sectores.find((s) => s.id === p.sector_id)?.numero ?? ""}` : nombreZona(p.zona_id));
+  const columnasUsuarios: Columna<Perfil>[] = [
+    { titulo: "Usuario", celda: (p) => <span className="quien"><Avatar nombre={p.nombre_completo} /><span><b>{p.nombre_completo}</b>{p.id === perfil.id && <small>Su cuenta actual</small>}</span></span>, orden: (p) => p.nombre_completo },
+    { titulo: "Rol", celda: (p) => ETIQUETA_ROL[p.rol], orden: (p) => ETIQUETA_ROL[p.rol] },
+    { titulo: "Zona", celda: (p) => <span className="zona-etiqueta">{alcance(p)}</span>, orden: alcance },
+    { titulo: "Estado", celda: (p) => <span className={`badge ${p.activo ? "badge-exito" : "badge-aviso"}`}>{p.activo ? "Activo" : "Inactivo"}</span>, orden: (p) => (p.activo ? 0 : 1) },
+    { titulo: "Acción", celda: (p) => (p.id === perfil.id ? null : <button type="button" className={`boton ${p.activo ? "peligro" : "secundario"}`} disabled={cambiando.includes(p.id)} onClick={() => void alternarActivo(p)}>{p.activo ? "Desactivar" : "Activar"}</button>) },
+  ];
 
   return (
     <div className="pila">
@@ -113,7 +131,7 @@ export default function PaginaAdministracion() {
         <div>
           <h1>
             <ShieldCheck size={28} style={{ color: "var(--marca)" }} />
-            <span>Panel de Administración</span>
+            <span>Panel de administración</span>
           </h1>
           <p className="tenue">
             Gestión de usuarios coordinadores, roles de acceso y catálogo cartográfico
@@ -237,98 +255,17 @@ export default function PaginaAdministracion() {
       </section>
 
       {/* Tabla de Usuarios */}
-      <section className="tarjeta pila" style={{ padding: 0, overflow: "hidden" }}>
-        <div style={{ padding: "20px 22px 14px" }}>
-          <h2>
-            <Users size={22} style={{ color: "var(--marca)" }} />
-            <span>Usuarios y coordinadores activos ({perfiles.length})</span>
-          </h2>
+      <section className="pila">
+        <h2>
+          <Users size={22} style={{ color: "var(--marca)" }} />
+          <span>Usuarios y coordinadores ({perfiles.length})</span>
+        </h2>
+        <div className="filtros">
+          <Buscador valor={busquedaUsuario} alCambiar={setBusquedaUsuario} ayuda="Buscar por nombre" />
         </div>
-        <div className="tabla-envoltura" style={{ border: "none", boxShadow: "none", borderRadius: 0 }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Usuario</th>
-                <th>Rol</th>
-                <th>Zona asignada</th>
-                <th>Estado</th>
-                <th style={{ textAlign: "right" }}>Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              {perfiles.map((p) => {
-                const iniciales = p.nombre_completo
-                  ? p.nombre_completo
-                      .split(" ")
-                      .slice(0, 2)
-                      .map((x) => x[0]?.toUpperCase())
-                      .join("")
-                  : "U";
-                return (
-                  <tr key={p.id}>
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <div
-                          style={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: "50%",
-                            background: "var(--marca-fondo)",
-                            color: "var(--marca)",
-                            fontWeight: 700,
-                            fontSize: "0.8rem",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          {iniciales}
-                        </div>
-                        <div>
-                          <b style={{ display: "block" }}>{p.nombre_completo}</b>
-                          {p.id === perfil.id && (
-                            <span className="tenue" style={{ fontSize: "0.75rem" }}>
-                              (Su cuenta actual)
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`badge ${p.rol === "administrador" ? "badge-marca" : "badge-tenue"}`}>
-                        {ETIQUETA_ROL[p.rol]}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="badge badge-tenue">
-                        <Layers size={12} /> {p.sector_id ? `Sector ${sectores.find((s) => s.id === p.sector_id)?.numero ?? ""}` : nombreZona(p.zona_id)}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${p.activo ? "badge-exito" : "badge-aviso"}`}>
-                        <span className={`punto-estado ${p.activo ? "punto-exito" : "punto-aviso"}`} />
-                        <span>{p.activo ? "Activo" : "Inactivo"}</span>
-                      </span>
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      {p.id !== perfil.id && (
-                        <button
-                          type="button"
-                          className="boton secundario"
-                          style={{ minHeight: 32, padding: "4px 10px", fontSize: "0.8rem" }}
-                          onClick={() => void alternarActivo(p)}
-                        >
-                          <Power size={13} />
-                          <span>{p.activo ? "Desactivar" : "Activar"}</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <TablaDatos nombre="Usuarios" columnas={columnasUsuarios} filas={filtrarFilas(perfiles, busquedaUsuario, (p) => p.nombre_completo)}
+          inicial={{ titulo: "Usuario", descendente: false }} reinicio={busquedaUsuario}
+          vacio={perfiles.length > 0 && <Vacio icono={<Users size={26} />} titulo="Ningún usuario coincide con la búsqueda" texto="Pruebe con menos palabras." />} />
       </section>
 
       {/* Gestión de Manzanas */}
@@ -382,7 +319,6 @@ export default function PaginaAdministracion() {
                 <button
                   type="button"
                   className="boton secundario"
-                  style={{ minHeight: 30, padding: "2px 8px", fontSize: "0.78rem" }}
                   onClick={() => void alternarManzana(m)}
                 >
                   {m.activa ? "Desactivar" : "Activar"}

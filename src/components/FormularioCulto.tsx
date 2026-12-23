@@ -80,7 +80,8 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     const r = await crearClienteNavegador().rpc("guardar_culto", { p_culto: aFilaCulto(d, cultoId), p_asistentes: cultoId ? null : [] });
     setEnviando(false);
     if (r.error || !r.data) {
-      setAviso(r.error?.code === "42501" ? "No tiene permiso para corregir este registro." : FALLO_GUARDAR);
+      const sinPermiso = cultoId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar este culto.";
+      setAviso(r.error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
       return;
     }
     if (!otro) { alGuardar(r.data as string); return; }

@@ -51,7 +51,11 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
       ? await db.from("personas").update(fila).eq("id", personaId).select("id").single()
       : await db.from("personas").insert(fila).select("id").single();
     setEnviando(false);
-    if (r.error || !r.data) { setAviso(FALLO_GUARDAR); return; }
+    if (r.error || !r.data) {
+      const sinPermiso = personaId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar esta ficha.";
+      setAviso(r.error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
+      return;
+    }
     if (!otro) { alGuardar(r.data.id); return; }
     const vacio = personaVacia(d.zona_id, cultoId);
     setD(vacio);

@@ -24,8 +24,8 @@ export function Indicador({ seccion, icono, valor, texto, detalle }: { seccion: 
 type Situacion = { enfermo: boolean; pide_oracion: boolean; entrego_vida: boolean };
 export function Etiquetas({ fila }: { fila: Situacion }) {
   const lista = [
-    fila.enfermo && <span key="e" className="badge" data-seccion="casos" style={{ background: "var(--marca-fondo)", color: "var(--marca)" }}>Enfermo</span>,
-    fila.pide_oracion && <span key="o" className="badge" data-seccion="informes" style={{ background: "var(--marca-fondo)", color: "var(--marca)" }}>Pide oración</span>,
+    fila.enfermo && <span key="e" className="badge badge-tenue">Enfermo</span>,
+    fila.pide_oracion && <span key="o" className="badge badge-tenue">Pide oración</span>,
     fila.entrego_vida && <span key="v" className="badge badge-exito">Se entregó</span>,
   ].filter(Boolean);
   return lista.length ? <span className="fila" style={{ gap: 6 }}>{lista}</span> : <span className="tenue">-</span>;

@@ -119,13 +119,13 @@ export default function PaginaImportar() {
   return (
     <div className="pila">
       <div>
-        <Link href="/administracion" className="boton secundario" style={{ minHeight: 36, padding: "4px 12px", fontSize: "0.82rem", marginBottom: 12, display: "inline-flex" }}>
+        <Link href="/administracion" className="boton secundario" style={{ marginBottom: 12 }}>
           <ArrowLeft size={15} />
           <span>Volver al panel</span>
         </Link>
         <h1>
           <UploadCloud size={28} style={{ color: "var(--marca)" }} />
-          <span>Importar Respuestas desde Google Forms</span>
+          <span>Importar respuestas desde Google Forms</span>
         </h1>
         <p className="tenue">
           Migre rápidamente las respuestas de los formularios anteriores en formato Excel (.xlsx) o CSV
@@ -269,7 +269,7 @@ export default function PaginaImportar() {
                 <CheckCircle2 size={20} />
                 <b style={{ fontSize: "1rem" }}>{resultado}</b>
               </div>
-              <Link href="/reportes?pendientes=1" className="boton" style={{ marginTop: 6, fontSize: "0.85rem", minHeight: 36 }}>
+              <Link href="/reportes?pendientes=1" className="boton" style={{ marginTop: 6 }}>
                 Ir a marcar manzanas en los reportes importados
               </Link>
             </div>
