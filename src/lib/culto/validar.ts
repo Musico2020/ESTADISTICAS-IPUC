@@ -1,4 +1,5 @@
 import { hoyColombia } from "@/lib/fecha";
+
 export type DatosCulto = {
   zona_id: string; fecha: string; direccion: string; dueno_casa: string; lat: number | null; lon: number | null; precision_m: number | null;
   hermanos_sin_nombre: string; amigos_sin_nombre: string; ninos: string; ofrenda: string;

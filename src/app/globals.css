@@ -446,6 +446,57 @@ td a { font-weight: 700; }
 td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 td.numero { font-weight: 700; }
 
+/* Tabla común: encabezado y totales fijos al bajar; en el celular, tarjetas */
+.tabla-datos { max-height: min(74vh, 760px); overflow: auto; box-shadow: none; scroll-padding: 52px 0; }
+@media (max-width: 959px) { .tabla-datos { max-height: min(760px, calc(100dvh - var(--alto-superior) - var(--alto-nav) - 32px)); scroll-margin-top: calc(var(--alto-superior) + 12px); } }
+.tabla-datos th, .tabla-datos td { padding-left: 10px; padding-right: 10px; }
+.tabla-datos thead th { z-index: 2; padding: 0; border-bottom: 0; box-shadow: inset 0 -1px var(--linea-fuerte); }
+.tabla-datos th > button, .tabla-datos th > span { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 48px; padding: 0 10px; }
+.tabla-datos th > button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tabla-datos th.numero > * { justify-content: flex-end; }
+.tabla-datos th > button:focus-visible { outline: 2px solid var(--azul); outline-offset: -3px; border-radius: 8px; }
+.tabla-datos th[aria-sort] { color: var(--azul); }
+.tabla-datos .sin-orden { opacity: 0.4; }
+/* Una dirección sin espacios se parte antes que obligar a deslizar la tabla. */
+.tabla-datos td > div { overflow-wrap: anywhere; }
+.tabla-datos td.numero { white-space: nowrap; }
+.tabla-datos td small { display: block; color: var(--tenue); }
+/* El enlace llena su celda para acertarle sin apuntar al texto. */
+.tabla-datos td a { display: block; margin: -12px -10px; padding: 12px 10px; }
+.tabla-datos tfoot td { position: sticky; bottom: 0; z-index: 1; background: var(--suave); font-weight: 700; box-shadow: inset 0 2px var(--linea-fuerte); white-space: nowrap; }
+.tabla-datos .td-titulo, .orden-celular { display: none; }
+/* En tabletas la tabla no cabe entera: se aprieta antes de tener que deslizarla de lado. */
+@media (min-width: 700px) and (max-width: 1150px) {
+  .tabla-datos th > button, .tabla-datos th > span { padding: 0 6px; gap: 2px; }
+  .tabla-datos td { padding-left: 6px; padding-right: 6px; }
+  .tabla-datos td a { margin: -12px -6px; padding: 12px 6px; }
+  .tabla-datos .sin-orden { display: none; }
+}
+.zona-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--suave); color: var(--azul); font-weight: 600; font-size: 0.84rem; white-space: nowrap; }
+.zona-etiqueta:empty { display: none; }
+
+.buscador { position: relative; flex: 1 1 260px; }
+.buscador svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--tenue); pointer-events: none; }
+.buscador input { width: 100%; min-height: 48px; padding: 0 13px 0 40px; border: 1.5px solid var(--linea-fuerte); border-radius: 12px; background: var(--superficie); color: var(--texto); font: inherit; }
+
+@media (max-width: 699px) {
+  .orden-celular { display: flex; align-items: flex-end; gap: 10px; }
+  .orden-celular .campo { flex: 1; }
+  .orden-celular .campo select { min-height: 48px; }
+  .tabla-datos { max-height: none; overflow: visible; border: 0; background: none; border-radius: 0; }
+  .tabla-datos table, .tabla-datos tbody, .tabla-datos tfoot, .tabla-datos tr { display: block; }
+  .tabla-datos thead { display: none; }
+  .tabla-datos tr { background: var(--superficie); border: 1px solid var(--linea); border-radius: 14px; padding: 8px 14px; margin-bottom: 10px; }
+  .tabla-datos td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 4px 0; text-align: right; }
+  .tabla-datos .td-titulo { display: block; flex-shrink: 0; color: var(--tenue); font-weight: 500; text-align: left; }
+  .tabla-datos td > div { min-width: 0; margin-left: auto; }
+  .tabla-datos td.numero { white-space: normal; }
+  .tabla-datos td a { margin: -12px 0; padding: 13px 0 13px 16px; }
+  .tabla-datos tfoot tr { background: var(--suave); }
+  .tabla-datos tfoot td { position: static; box-shadow: none; background: none; white-space: normal; }
+  .tabla-datos tfoot td:empty { display: none; }
+}
+
 /* Etiquetas */
 .badge {
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px;
@@ -551,7 +602,7 @@ td.numero { font-weight: 700; }
    ============================================================ */
 .cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
 .cabecera .tenue { margin-top: 4px; }
-.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 16px; }
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .filtros .campo { min-width: 160px; }
 .quien { display: flex; align-items: center; gap: 10px; color: var(--texto); min-width: 0; }
 .quien:hover { text-decoration: none; }
