@@ -41,6 +41,15 @@ class _Red extends http.BaseClient {
   }
 }
 
+/// El repositorio de verdad, sin el tiempo real.
+class _Repo extends Repositorio {
+  _Repo(super.db);
+  @override
+  RealtimeChannel escuchar(String tabla, void Function(PostgresChangePayload) alCambiar) => db.channel('prueba-$tabla');
+  @override
+  Future<void> dejarDeEscuchar(RealtimeChannel canal) async {}
+}
+
 SupabaseClient _db(http.Client red, {Future<String?> Function()? llave}) => SupabaseClient('http://localhost:1', 'x',
     httpClient: red, accessToken: llave, authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit, autoRefreshToken: false));
 
@@ -110,7 +119,12 @@ void main() {
     expect(r, 'p1');
   });
 
-  testWidgets('sin respuesta, el formulario vuelve a servir con todo lo escrito y pide mirar en Registros', (t) async {
+  const aviso = 'No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.';
+  final direccion = find.widgetWithText(TextField, 'Dirección de la casa');
+  Object? resultado;
+
+  /// Llena un culto y lo guarda con la red colgada, hasta que deja de esperar.
+  Future<_Red> cultoSinRespuesta(WidgetTester t) async {
     t.view.physicalSize = const Size(360, 700);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -120,8 +134,8 @@ void main() {
         [LatLng(10, -74), LatLng(10, -73.99), LatLng(10.01, -73.99), LatLng(10.01, -74)],
       ],
     ]);
-    final sesion = Sesion(Repositorio(_db(red)), Perfil(id: '1', nombre: 'Prueba', rol: Rol.liderZona, zonaId: 'z1'), [zona], const [], const []);
-    Object? resultado;
+    final sesion = Sesion(_Repo(_db(red)), Perfil(id: '1', nombre: 'Prueba', rol: Rol.liderZona, zonaId: 'z1'), [zona], const [], const []);
+    resultado = null;
     await t.pumpWidget(MaterialApp(
       theme: temaIpuc(),
       home: Builder(
@@ -133,7 +147,6 @@ void main() {
     ));
     await t.tap(find.text('abrir'));
     await t.pumpAndSettle();
-    final direccion = find.widgetWithText(TextField, 'Dirección de la casa');
     await t.enterText(direccion, 'Calle 9 # 1-2');
     t.widget<MapaBase>(find.byType(MapaBase)).alTocar!(const LatLng(10.005, -73.995));
     await t.pumpAndSettle();
@@ -142,7 +155,22 @@ void main() {
     expect(find.text('Guardando...'), findsOneWidget);
     await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
-    const aviso = 'No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.';
+    return red;
+  }
+
+  /// El formulario sigue con lo escrito y guarda, una sola vez.
+  Future<void> guardarDespues(WidgetTester t, _Red red) async {
+    expect(find.text(aviso), findsNothing);
+    expect(t.widget<TextField>(direccion).controller!.text, 'Calle 9 # 1-2');
+    red.alGuardar = contesta(200, '"nuevo"');
+    await t.tap(find.text('Guardar culto'));
+    await t.pumpAndSettle();
+    expect(red.enviados, 2);
+    expect(resultado, true);
+  }
+
+  testWidgets('sin respuesta, el formulario vuelve a servir con todo lo escrito y pide mirar en Registros', (t) async {
+    final red = await cultoSinRespuesta(t);
     expect(find.text(aviso), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     // Un toque donde estaba el botón, de quien esperaba con el dedo listo, no lo cierra sin leer.
@@ -152,12 +180,17 @@ void main() {
     expect(red.enviados, 1);
     await t.tap(find.text('Entendido'));
     await t.pumpAndSettle();
-    expect(find.text(aviso), findsNothing);
-    expect(t.widget<TextField>(direccion).controller!.text, 'Calle 9 # 1-2');
-    red.alGuardar = contesta(200, '"nuevo"');
-    await t.tap(find.text('Guardar culto'));
+    await guardarDespues(t, red);
+  });
+
+  testWidgets('«Ver Registros» se abre encima: al volver, el formulario sigue como estaba', (t) async {
+    final red = await cultoSinRespuesta(t);
+    await t.tap(find.text('Ver Registros'));
     await t.pumpAndSettle();
-    expect(red.enviados, 2);
-    expect(resultado, true);
+    expect(find.text('No hay cultos registrados en este período.'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsNothing);
+    await guardarDespues(t, red);
   });
 }

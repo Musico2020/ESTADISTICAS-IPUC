@@ -5,10 +5,12 @@ import 'package:latlong2/latlong.dart';
 
 import '../datos/modelos.dart';
 import '../datos/reglas.dart';
+import '../datos/registros.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
 import '../ui/formulario.dart';
 import '../ui/mapa_base.dart';
+import 'registros.dart';
 import 'sesion.dart';
 
 /// Reporte de una jornada de evangelismo: se tocan en el mapa las manzanas trabajadas.
@@ -153,7 +155,7 @@ class _FormularioReporteState extends State<FormularioReporte> {
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar esta jornada.', error: true);
     } catch (e) {
-      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo);
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.evangelismo));
     }
     if (mounted) setState(() => _enviando = false);
   }

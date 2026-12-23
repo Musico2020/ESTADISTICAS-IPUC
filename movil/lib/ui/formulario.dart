@@ -164,8 +164,9 @@ class _FormularioUnicoState extends State<FormularioUnico> {
 }
 
 /// Dice que no se pudo guardar. Un registro nuevo sin respuesta pudo quedar guardado: va en un cuadro que hay que
-/// cerrar, y no en un aviso que pasa, para que se lea antes de repetirlo. Repetir una corrección no duplica nada.
-void avisarFalla(BuildContext context, Object falla, {required bool nuevo}) {
+/// cerrar, y no en un aviso que pasa, para que se lea antes de repetirlo. [registros] se abre encima del formulario,
+/// para mirar sin perder lo escrito. Repetir una corrección no duplica nada.
+void avisarFalla(BuildContext context, Object falla, {required bool nuevo, required Widget registros}) {
   if (!nuevo || falla is! SinRespuesta) {
     return avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
   }
@@ -173,16 +174,17 @@ void avisarFalla(BuildContext context, Object falla, {required bool nuevo}) {
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (c) => AlertDialog(
-      content: const Text('No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.'),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-          onPressed: () => Navigator.of(c).pop(),
-          child: const Text('Entendido'),
-        ),
-      ],
-    ),
+    builder: (c) {
+      TextButton boton(String texto, VoidCallback alTocar) =>
+          TextButton(style: TextButton.styleFrom(minimumSize: const Size(64, 48)), onPressed: alTocar, child: Text(texto));
+      return AlertDialog(
+        content: const Text('No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.'),
+        actions: [
+          boton('Entendido', () => Navigator.of(c).pop()),
+          boton('Ver Registros', () => Navigator.of(c)..pop()..push(MaterialPageRoute<void>(builder: (_) => registros))),
+        ],
+      );
+    },
   );
 }
 

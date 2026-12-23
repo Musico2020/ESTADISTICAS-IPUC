@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:evangelismo_ipuc/datos/modelos.dart';
 import 'package:evangelismo_ipuc/datos/reglas.dart';
+import 'package:evangelismo_ipuc/datos/registros.dart';
 import 'package:evangelismo_ipuc/datos/repositorio.dart';
 import 'package:evangelismo_ipuc/pantallas/formulario_hogar.dart';
 import 'package:evangelismo_ipuc/pantallas/formulario_persona.dart';
@@ -37,6 +38,12 @@ class _Repo extends Repositorio {
     guardados++;
   }
 
+  @override
+  Future<List<Fila>> registros(ConfigSeccion c, {String? desde, String? hasta, String? zona}) async => [];
+  @override
+  RealtimeChannel escuchar(String tabla, void Function(PostgresChangePayload) alCambiar) => db.channel('prueba-$tabla');
+  @override
+  Future<void> dejarDeEscuchar(RealtimeChannel canal) async {}
   @override
   Future<({List<LatLng>? contorno, String fuente})> casaEn(LatLng p) async => (contorno: null, fuente: 'estimada');
   @override
@@ -221,17 +228,29 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  /// Guarda [corregir] y uno nuevo, ya lleno, sin que llegue respuesta: solo el nuevo pide mirar en Registros.
-  Future<void> sinRespuesta(WidgetTester t, String boton, Widget Function(Sesion) corregir) async {
+  /// Guarda uno nuevo, ya lleno, y [corregir] sin que llegue respuesta: solo el nuevo pide mirar en Registros. Se mira
+  /// en [seccion] y, al volver, el formulario sigue como estaba y guarda [escrito].
+  Future<void> sinRespuesta(WidgetTester t, String boton, String seccion, Map<String, dynamic> escrito, Widget Function(Sesion) corregir) async {
     repo.falla = const SinRespuesta();
     await tocar(t, boton);
     expect(find.text('No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     await tocar(t, 'Entendido');
     expect(find.text('Entendido'), findsNothing);
-    // Lo escrito sigue ahí: al salir pregunta.
-    await cerrar(t);
-    await tocar(t, 'Salir');
+    await tocar(t, boton);
+    await tocar(t, 'Ver Registros');
+    expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, seccion)).selected, isTrue);
+    // Atrás del celular: vuelve sin el cuadro y sin preguntar si sale sin guardar.
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    repo.falla = null;
+    await tocar(t, boton);
+    expect(repo.fila, escrito);
+    expect(repo.enviados, 3);
+    expect(resultado, true);
+    repo.falla = const SinRespuesta();
     await abrir(t, corregir);
     await tocar(t, 'Guardar corrección');
     expect(find.text('No se pudo guardar. Revise el internet; lo escrito no se ha perdido.'), findsOneWidget);
@@ -594,7 +613,7 @@ void main() {
     testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
       await abrir(t, hogar);
       await minimo(t);
-      await sinRespuesta(t, 'Guardar hogar', (s) => hogar(s, _hogar()));
+      await sinRespuesta(t, 'Guardar hogar', 'BIS', hogarMinimo, (s) => hogar(s, _hogar()));
     });
 
     testWidgets('dos toques antes del siguiente cuadro guardan una sola vez', (t) async {
@@ -763,7 +782,7 @@ void main() {
     testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
       await abrir(t, amigo);
       await escribir(t, 'Nombre completo', 'Luis Gil');
-      await sinRespuesta(t, 'Guardar amigo', (s) => amigo(s, _persona()));
+      await sinRespuesta(t, 'Guardar amigo', 'Amigos', amigoMinimo, (s) => amigo(s, _persona()));
     });
 
     testWidgets('dos toques antes del siguiente cuadro guardan una sola vez', (t) async {
@@ -879,7 +898,7 @@ void main() {
     testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
       await abrir(t, jornada);
       await minimo(t);
-      await sinRespuesta(t, 'Guardar jornada', (s) => jornada(s, _reporte()));
+      await sinRespuesta(t, 'Guardar jornada', 'Evangelismo', {...jornadaMinima, 'fecha_jornada': hoyIso()}, (s) => jornada(s, _reporte()));
     });
 
     testWidgets('dos toques antes del siguiente cuadro guardan una sola vez', (t) async {

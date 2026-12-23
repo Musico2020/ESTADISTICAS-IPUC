@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
+import '../datos/registros.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
 import '../ui/formulario.dart';
 import '../ui/mapa_casa.dart';
+import 'registros.dart';
 import 'sesion.dart';
 
 /// Culto en casa. Con [registro] (la fila del detalle, con sus asistentes) corrige ese culto.
@@ -292,7 +294,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar este culto.', error: true);
     } catch (e) {
-      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo);
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.cultos));
     }
     if (mounted) setState(() => _enviando = false);
   }

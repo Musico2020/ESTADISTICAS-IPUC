@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../datos/reglas.dart';
+import '../datos/registros.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
 import '../ui/formulario.dart';
 import '../ui/mapa_casa.dart';
+import 'registros.dart';
 import 'sesion.dart';
 
 /// BIS: registro del hogar visitado con toda su familia.
@@ -250,7 +252,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar este hogar.', error: true);
     } catch (e) {
-      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo);
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo, registros: PantallaRegistros(sesion: widget.sesion, seccion: SeccionRegistro.bis));
     }
     if (mounted) setState(() => _enviando = false);
   }
