@@ -23,8 +23,10 @@ import {
 import { usePerfil } from "@/components/ContextoPerfil";
 import { salir } from "@/components/ui/Salida";
 import FormularioReporte from "@/components/FormularioReporte";
+import { FalloCarga } from "@/components/ui/Datos";
 import { reporteVacio, type DatosReporte } from "@/lib/reporte/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
+import { cargaFallida } from "@/lib/territorio";
 import { ETIQUETA_CASO, ETIQUETA_DIFICULTAD, type Dificultad, type TipoCaso } from "@/lib/tipos";
 
 type Reporte = Record<string, string | number | boolean | null> & {
@@ -75,24 +77,32 @@ export default function DetalleReporte() {
   const perfil = usePerfil();
   const [r, setR] = useState<Reporte | null>(null);
   const [cargado, setCargado] = useState(false);
+  const [falloCarga, setFalloCarga] = useState(false);
   const [editando, setEditando] = useState(false);
   const [error, setError] = useState("");
 
   const cargar = useCallback(async () => {
-    const { data } = await crearClienteNavegador()
+    const respuesta = await crearClienteNavegador()
       .from("reportes")
       .select("*,editable,zonas(nombre,sector_id),reporte_manzanas(manzana_id,manzanas(codigo)),casos_especiales(tipo,descripcion,estado)")
       .eq("id", id)
       .maybeSingle();
-    setR(data as unknown as Reporte | null);
+    const mal = cargaFallida(respuesta);
+    setFalloCarga(mal);
     setCargado(true);
+    if (mal) return;
+    setR(respuesta.data as unknown as Reporte | null);
   }, [id]);
 
   useEffect(() => {
     void cargar();
   }, [cargar]);
 
+  // Suelta lo que había antes de cargar: así «Corregir» no vuelve a empezar de los datos viejos.
+  const recargar = () => { setR(null); setCargado(false); void cargar(); };
+
   if (!cargado) return <p className="tenue">Cargando reporte...</p>;
+  if (!r && falloCarga) return <FalloCarga alReintentar={recargar} />;
   if (!r) {
     return (
       <div className="tarjeta pila" style={{ textAlign: "center", padding: 40 }}>
@@ -131,7 +141,7 @@ export default function DetalleReporte() {
           reporteId={r.id}
           alGuardar={() => {
             setEditando(false);
-            void cargar();
+            recargar();
           }}
         />
       </div>

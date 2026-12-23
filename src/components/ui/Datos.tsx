@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import type { Seccion } from "@/lib/secciones";
 
 // Colores de avatar: se elige por el nombre para que la misma persona siempre tenga el mismo.
@@ -29,6 +30,16 @@ export function Etiquetas({ fila }: { fila: Situacion }) {
     fila.entrego_vida && <span key="v" className="badge badge-exito">Se entregó</span>,
   ].filter(Boolean);
   return lista.length ? <span className="fila" style={{ gap: 6 }}>{lista}</span> : <span className="tenue">-</span>;
+}
+
+/** Una ficha que no se pudo cargar. No es lo mismo que «no existe»: aquí sirve volver a intentar. */
+export function FalloCarga({ alReintentar }: { alReintentar: () => void }) {
+  return (
+    <div className="aviso" role="alert">
+      <AlertTriangle size={18} /><span>No se pudo cargar. Revise su conexión.</span>
+      <button type="button" className="boton secundario" onClick={alReintentar}>Reintentar</button>
+    </div>
+  );
 }
 
 export function Vacio({ icono, titulo, texto, accion }: { icono: ReactNode; titulo: string; texto?: string; accion?: ReactNode }) {

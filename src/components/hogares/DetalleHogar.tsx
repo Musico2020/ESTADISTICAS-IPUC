@@ -1,21 +1,22 @@
 "use client";
 import type { Polygon } from "geojson";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Pencil, Trash2, CalendarPlus, Crosshair, Home, Users, ArrowLeft } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import { salir } from "@/components/ui/Salida";
 import FormularioHogar from "@/components/hogares/FormularioHogar";
-import { Avatar, Etiquetas } from "@/components/ui/Datos";
+import { Avatar, Etiquetas, FalloCarga } from "@/components/ui/Datos";
 import { useGps } from "@/lib/gps";
 import type { DatosHogar, Integrante } from "@/lib/hogar/validar";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
+import { cargaFallida, falloAlGuardar } from "@/lib/territorio";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
-import { hoyColombia } from "@/lib/fecha";
+import { fechaColombia, hoyColombia } from "@/lib/fecha";
 
 type Miembro = {
   id: string; nombre: string; edad: number | null; parentesco: string | null; telefono: string | null; enfermo: boolean;
@@ -49,12 +50,18 @@ export default function DetalleHogar() {
   const [visitas, setVisitas] = useState<Visita[]>([]);
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [cargado, setCargado] = useState(false);
-  const [editando, setEditando] = useState(false);
+  const [falloCarga, setFalloCarga] = useState(false);
+  // El hogar que se corrige, aparte del que se muestra: una recarga que falle o no lo traiga no cierra el formulario.
+  const [editando, setEditando] = useState<Hogar | null>(null);
   const [mensaje, setMensaje] = useState("");
+  const [registrando, setRegistrando] = useState(false);
   const [nueva, setNueva] = useState({ fecha: hoyColombia(), notas: "", lat: null as number | null, lon: null as number | null });
   const gps = useGps();
 
+  // Solo se aplica la última respuesta: una carga anterior puede llegar después.
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const mio = ++turno.current;
     const db = crearClienteNavegador();
     const [r, v, z] = await Promise.all([
       db.from("hogares").select("*,editable,personas(id,nombre,edad,parentesco,telefono,enfermo,pide_oracion,peticion,entrego_vida,estado_seguimiento,creado_en,colegio,grado,salud,talla,escuela_dominical)")
@@ -62,10 +69,15 @@ export default function DetalleHogar() {
       db.from("visitas").select("id,fecha,notas,lat,lon").eq("hogar_id", id).order("fecha", { ascending: false }),
       db.from("zonas").select("*").order("numero"),
     ]);
+    if (mio !== turno.current) return;
+    const mal = cargaFallida(r, v, z);
+    setFalloCarga(mal);
+    setCargado(true);
+    // Si falló, se queda lo que haya en pantalla.
+    if (mal) return;
     setH(r.data as Hogar | null);
     setVisitas((v.data ?? []) as Visita[]);
     setZonas((z.data ?? []) as Zona[]);
-    setCargado(true);
   }, [id]);
 
   useEffect(() => {
@@ -78,15 +90,32 @@ export default function DetalleHogar() {
   const soloZona = useMemo(() => (zona ? [zona] : []), [zona]);
   const marcador = useMemo(() => (h?.lat != null && h?.lon != null ? { lat: h.lat, lon: h.lon } : null), [h]);
 
+  // Suelta lo que había antes de cargar: así «Corregir» no vuelve a empezar de los datos viejos.
+  const recargar = () => { setH(null); setCargado(false); void cargar(); };
+
+  if (editando) {
+    return (
+      <div className="pila">
+        <div className="cabecera"><h1><Pencil size={26} /><span>Corregir hogar</span></h1>
+          <button className="boton fantasma" onClick={() => salir(() => setEditando(null))}>Cancelar</button></div>
+        <FormularioHogar inicial={aDatos(editando)} alGuardar={() => { setEditando(null); recargar(); }} />
+      </div>
+    );
+  }
+
   if (!cargado) return <p className="tenue">Cargando...</p>;
-  if (!h) return <p className="aviso">Este hogar no existe o no tiene permiso para verlo.</p>;
+  if (!h) return falloCarga ? <FalloCarga alReintentar={recargar} /> : <p className="aviso">Este hogar no existe o no tiene permiso para verlo.</p>;
 
   async function registrarVisita(e: FormEvent) {
     e.preventDefault();
     if (!nueva.fecha || nueva.fecha > hoyColombia()) { setMensaje("Elija una fecha que no sea futura."); return; }
+    setRegistrando(true);
+    setMensaje("");
+    const enLinea = navigator.onLine;
     // zona_id lo asigna la base de datos a partir del hogar.
-    const { error } = await crearClienteNavegador().from("visitas").insert({ hogar_id: id, zona_id: h!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon });
-    if (error) { setMensaje("No se pudo registrar la visita. Intente de nuevo."); return; }
+    const { error, status } = await crearClienteNavegador().from("visitas").insert({ hogar_id: id, zona_id: h!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon });
+    setRegistrando(false);
+    if (error) { setMensaje(falloAlGuardar(status, { nuevo: true, enLinea }, "No se pudo registrar la visita. Intente de nuevo.")); return; }
     setMensaje("Visita registrada.");
     setNueva({ fecha: hoyColombia(), notas: "", lat: null, lon: null });
     void cargar();
@@ -99,21 +128,11 @@ export default function DetalleHogar() {
     router.push("/bis");
   }
 
-  if (editando) {
-    return (
-      <div className="pila">
-        <div className="cabecera"><h1><Pencil size={26} /><span>Corregir hogar</span></h1>
-          <button className="boton fantasma" onClick={() => salir(() => setEditando(false))}>Cancelar</button></div>
-        <FormularioHogar inicial={aDatos(h)} alGuardar={() => { setEditando(false); void cargar(); }} />
-      </div>
-    );
-  }
-
   const datos: [string, string][] = [
     ["Zona", zona?.nombre ?? ""], ["Dirección", h.direccion], ["Teléfono", h.telefono ?? "-"], ["Recibió la visita", h.atendio ?? "-"],
     ["Calamidad o necesidad", h.calamidad ?? "-"], ["Petición del hogar", h.pide_oracion ? h.peticion ?? "Sí" : "No"],
     ["Seguimiento", ETIQUETA_ESTADO[h.estado_seguimiento]], ["Autorización para menores", h.autorizacion_menores ? "Sí" : "No"],
-    ["Notas", h.notas ?? "-"], ["Registrado", h.creado_en.slice(0, 10)],
+    ["Notas", h.notas ?? "-"], ["Registrado", fechaColombia(h.creado_en)],
   ];
 
   return (
@@ -125,7 +144,7 @@ export default function DetalleHogar() {
         </div>
         <div className="fila">
           <Link href="/bis" className="boton fantasma"><ArrowLeft size={16} /><span>Volver</span></Link>
-          {h.editable && <button className="boton" onClick={() => setEditando(true)}><Pencil size={16} /><span>Corregir</span></button>}
+          {h.editable && <button className="boton" onClick={() => setEditando(h)}><Pencil size={16} /><span>Corregir</span></button>}
           {perfil.rol === "administrador" && <button className="boton peligro" onClick={() => void eliminar()}><Trash2 size={16} /><span>Eliminar</span></button>}
         </div>
       </div>
@@ -166,7 +185,7 @@ export default function DetalleHogar() {
             {visitas.map((v) => <li key={v.id}><b>{v.fecha}</b><span>{v.notas ?? "Sin notas"}{v.lat !== null ? " · con ubicación" : ""}</span></li>)}
           </ol>
         )}
-        <form className="pila" onSubmit={registrarVisita} style={{ gap: 10 }}>
+        <form className="pila" onSubmit={registrarVisita} style={{ gap: 10 }} inert={registrando}>
           <div className="rejilla-campos">
             <label className="campo"><span>Fecha de la visita</span><input type="date" value={nueva.fecha} onChange={(e) => setNueva({ ...nueva, fecha: e.target.value })} /></label>
             <label className="campo"><span>Notas</span><input value={nueva.notas} placeholder="Cómo encontró a la familia, qué se hizo" onChange={(e) => setNueva({ ...nueva, notas: e.target.value })} /></label>
@@ -175,7 +194,7 @@ export default function DetalleHogar() {
             <button type="button" className="boton secundario" disabled={gps.buscando} onClick={() => gps.pedir((g) => setNueva((n) => ({ ...n, lat: g.lat, lon: g.lon })))}>
               <Crosshair size={16} /><span>{nueva.lat !== null ? "Ubicación tomada" : gps.buscando ? "Buscando..." : "Agregar mi ubicación"}</span>
             </button>
-            <button className="boton secundario"><CalendarPlus size={16} /><span>Registrar visita</span></button>
+            <button className="boton secundario" disabled={registrando}><CalendarPlus size={16} /><span>{registrando ? "Registrando..." : "Registrar visita"}</span></button>
           </div>
           {gps.error && <span className="error">{gps.error}</span>}
         </form>

@@ -8,8 +8,10 @@ import { usePerfil } from "@/components/ContextoPerfil";
 import { salir } from "@/components/ui/Salida";
 import FormularioCulto from "@/components/FormularioCulto";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import { FalloCarga } from "@/components/ui/Datos";
 import { DIAS, formatoPesos, type DatosCulto } from "@/lib/culto/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
+import { cargaFallida } from "@/lib/territorio";
 import type { Zona } from "@/lib/tipos";
 
 type Asistente = { tipo: "hermano" | "amigo"; nombre: string; telefono: string | null };
@@ -32,15 +34,19 @@ export default function DetalleCulto() {
   const [c, setC] = useState<Culto | null>(null);
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [cargado, setCargado] = useState(false);
+  const [falloCarga, setFalloCarga] = useState(false);
   const [editando, setEditando] = useState(false);
   const [error, setError] = useState("");
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
     const [r, z] = await Promise.all([db.from("cultos").select("*,editable,culto_asistentes(tipo,nombre,telefono)").eq("id", id).maybeSingle(), db.from("zonas").select("*").order("numero")]);
+    const mal = cargaFallida(r, z);
+    setFalloCarga(mal);
+    setCargado(true);
+    if (mal) return;
     setC(r.data as Culto | null);
     setZonas((z.data ?? []) as Zona[]);
-    setCargado(true);
   }, [id]);
 
   useEffect(() => {
@@ -52,8 +58,11 @@ export default function DetalleCulto() {
   const marcador = useMemo(() => (c ? { lat: c.lat, lon: c.lon } : null), [c]);
   const soloZona = useMemo(() => (zona ? [zona] : []), [zona]);
 
+  // Suelta lo que había antes de cargar: así «Corregir» no vuelve a empezar de los datos viejos.
+  const recargar = () => { setC(null); setCargado(false); void cargar(); };
+
   if (!cargado) return <p className="tenue">Cargando...</p>;
-  if (!c) return <p className="aviso">Este culto no existe o no tiene permiso para verlo.</p>;
+  if (!c) return falloCarga ? <FalloCarga alReintentar={recargar} /> : <p className="aviso">Este culto no existe o no tiene permiso para verlo.</p>;
 
   const lista = [...c.culto_asistentes].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const conNombre = { hermanos: lista.filter((a) => a.tipo === "hermano").length, amigos: lista.filter((a) => a.tipo === "amigo").length };
@@ -70,7 +79,7 @@ export default function DetalleCulto() {
       <div className="pila">
         <div className="cabecera"><h1><Pencil size={26} /><span>Corregir culto</span></h1>
           <button className="boton fantasma" onClick={() => salir(() => setEditando(false))}>Cancelar</button></div>
-        <FormularioCulto inicial={aDatos(c)} cultoId={c.id} conNombre={conNombre} alGuardar={() => { setEditando(false); void cargar(); }} />
+        <FormularioCulto inicial={aDatos(c)} cultoId={c.id} conNombre={conNombre} alGuardar={() => { setEditando(false); recargar(); }} />
       </div>
     );
   }
