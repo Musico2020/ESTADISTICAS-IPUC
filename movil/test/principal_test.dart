@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:evangelismo_ipuc/datos/modelos.dart';
+import 'package:evangelismo_ipuc/datos/registros.dart';
 import 'package:evangelismo_ipuc/datos/repositorio.dart';
 import 'package:evangelismo_ipuc/pantallas/principal.dart';
 import 'package:evangelismo_ipuc/pantallas/registrar.dart';
@@ -15,8 +16,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class _Repo extends Repositorio {
   _Repo() : super(SupabaseClient('http://localhost:1', 'x', authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit, autoRefreshToken: false)));
   List<Map<String, dynamic>> listaNinos = [];
+  List<Fila> listaCultos = [];
   @override
   Future<List<Map<String, dynamic>>> ninos() async => listaNinos;
+  @override
+  Future<List<Fila>> registros(ConfigSeccion c, {String? desde, String? hasta, String? zona}) async => listaCultos;
+  // Sin señal: ningún cambio llega en tiempo real.
+  @override
+  RealtimeChannel escuchar(String tabla, void Function(PostgresChangePayload) alCambiar) => db.channel('prueba-$tabla');
+  @override
+  Future<void> dejarDeEscuchar(RealtimeChannel canal) async {}
   @override
   Future<Set<String>> manzanasAlcanzadas(String desde, String hasta) async => {};
   @override
@@ -57,6 +66,41 @@ void main() {
       expect(find.text('Juan Pérez'), findsOneWidget);
     });
   }
+
+  // Donde se manda a mirar cuando un guardado queda sin respuesta: lo que pasó sin señal no llegó en tiempo real.
+  testWidgets('Registros se vuelve a cargar al volver de registrar y al entrar, sin perder la búsqueda', (t) async {
+    t.view.physicalSize = const Size(1200, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Fila culto(String id, String direccion) => {'id': id, 'fecha': '2026-12-18', 'dia_semana': 5, 'direccion': direccion, 'zonas': {'nombre': 'Zona 1'}};
+    Future<void> tocar(String pestana) async {
+      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(pestana)));
+      await t.pumpAndSettle();
+    }
+
+    final repo = _Repo()..listaCultos = [culto('1', 'Carrera 5 # 1-1')];
+    final sesion = Sesion(repo, Perfil(id: '1', nombre: 'Prueba', rol: Rol.liderZona), const [], const [], const []);
+    await t.pumpWidget(MaterialApp(theme: temaIpuc(), home: PantallaPrincipal(sesion: sesion)));
+    await t.pumpAndSettle();
+    await tocar('Registros');
+    await t.enterText(find.byType(TextField), 'calle 9');
+    await t.pumpAndSettle();
+    expect(find.text('Calle 9 # 1-2'), findsNothing);
+    await tocar('Registrar');
+    await t.tap(find.text('Culto en casa'));
+    await t.pumpAndSettle();
+    expect(find.text('Nuevo culto'), findsOneWidget);
+    // Quedó guardado sin que llegara la respuesta, y la persona salió del formulario a mirar.
+    repo.listaCultos = [...repo.listaCultos, culto('2', 'Calle 9 # 1-2')];
+    t.state<NavigatorState>(find.byType(Navigator)).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Calle 9 # 1-2'), findsOneWidget);
+    await tocar('Inicio');
+    repo.listaCultos = [...repo.listaCultos, culto('3', 'Calle 9 # 3-4')];
+    await tocar('Registros');
+    expect(find.text('Calle 9 # 3-4'), findsOneWidget);
+    expect(find.text('Carrera 5 # 1-1'), findsNothing);
+  });
 
   testWidgets('Registrar abre las opciones sin cambiar de pestaña; las demás cambian', (t) async {
     final elegidas = <int>[];

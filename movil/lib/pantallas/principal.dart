@@ -18,16 +18,19 @@ class PantallaPrincipal extends StatefulWidget {
 
 class _PantallaPrincipalState extends State<PantallaPrincipal> {
   int _actual = 0;
-  // Al volver de registrar, el inicio se crea de nuevo para actualizar sus números. Registros se actualiza solo.
+  // Al volver de registrar, el inicio se crea de nuevo para actualizar sus números.
   int _vuelta = 0;
   // Los niños también, y además cuando se registró desde las tarjetas del inicio.
   int _vueltaNinos = 0;
+  // Registros se actualiza solo, menos lo que pasó sin señal. Ahí se mira si un guardado sin respuesta quedó:
+  // se vuelve a cargar al volver de registrar y cada vez que se entra.
+  int _vueltaRegistros = 0;
   // Mapa, Registros y niños se crean al visitarlos la primera vez, para no cargar todo al entrar.
   final _visitadas = <int>{0};
 
   Future<void> _registrar() async {
     final abrio = await abrirRegistrar(context, widget.sesion);
-    if (abrio && mounted) setState(() { _vuelta++; _vueltaNinos++; });
+    if (abrio && mounted) setState(() { _vuelta++; _vueltaNinos++; _vueltaRegistros++; });
   }
 
   @override
@@ -35,12 +38,12 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
         body: IndexedStack(index: _actual, children: [
           PantallaInicio(key: ValueKey(_vuelta), sesion: widget.sesion, alRegistrar: () => setState(() => _vueltaNinos++)),
           _visitadas.contains(1) ? PantallaMapa(sesion: widget.sesion) : const SizedBox(),
-          _visitadas.contains(2) ? PantallaRegistros(sesion: widget.sesion) : const SizedBox(),
+          _visitadas.contains(2) ? PantallaRegistros(sesion: widget.sesion, vuelta: _vueltaRegistros) : const SizedBox(),
           _visitadas.contains(3) ? PantallaNinos(key: ValueKey('ninos$_vueltaNinos'), sesion: widget.sesion) : const SizedBox(),
         ]),
         bottomNavigationBar: BarraPrincipal(
           actual: _actual,
-          alElegir: (i) => setState(() { _actual = i; _visitadas.add(i); }),
+          alElegir: (i) => setState(() { _actual = i; _visitadas.add(i); if (i == 2) _vueltaRegistros++; }),
           alRegistrar: _registrar,
         ),
       );

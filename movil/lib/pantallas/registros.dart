@@ -11,8 +11,10 @@ import 'sesion.dart';
 
 /// Lo que ya se cargó, por sección, en tablas con filtros. Se actualiza en tiempo real.
 class PantallaRegistros extends StatefulWidget {
-  const PantallaRegistros({super.key, required this.sesion});
+  const PantallaRegistros({super.key, required this.sesion, this.vuelta = 0});
   final Sesion sesion;
+  /// Al cambiar se vuelve a cargar, con la misma sección, búsqueda y filtros.
+  final int vuelta;
   @override
   State<PantallaRegistros> createState() => _PantallaRegistrosState();
 }
@@ -40,6 +42,12 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
     super.initState();
     _escuchar();
     _cargar();
+  }
+
+  @override
+  void didUpdateWidget(PantallaRegistros anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.vuelta != widget.vuelta) _cargar();
   }
 
   @override

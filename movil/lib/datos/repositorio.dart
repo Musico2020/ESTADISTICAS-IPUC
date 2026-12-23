@@ -118,7 +118,9 @@ class Repositorio {
   Future<T> _conPermiso<T>(Future<T> Function(Future<void> corte) guardar) async {
     final corte = Completer<void>();
     try {
-      return await guardar(corte.future).timeout(const Duration(seconds: 45));
+      final pedido = guardar(corte.future);
+      // En dos pasos: si el celular detuvo la app mientras guardaba, así se lee antes la respuesta que ya había llegado.
+      return await pedido.timeout(const Duration(seconds: 44), onTimeout: () => pedido.timeout(const Duration(seconds: 1)));
     } on SinPermiso {
       rethrow;
     } on PostgrestException catch (e) {

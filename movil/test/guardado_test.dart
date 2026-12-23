@@ -93,6 +93,23 @@ void main() {
     await expectLater(Repositorio(_db(_Red(contesta(200, '[]')))).corregirPersona('p1', const {}), throwsA(isA<SinPermiso>()));
   });
 
+  testWidgets('si el celular detuvo la app mientras guardaba, gana la respuesta que ya había llegado', (t) async {
+    final respuesta = Completer<http.StreamedResponse>();
+    late http.BaseRequest pedido;
+    Object? r = 'esperando';
+    unawaited(Repositorio(_db(_Red((p) {
+      pedido = p;
+      return respuesta.future;
+    }))).guardarPersona(const {'nombre': 'x'}).then<void>((v) { r = v; }, onError: (Object e) { r = e; }));
+    await t.pump();
+    // Dos minutos en otra aplicación: al volver, el reloj vencido corre antes de que se lea la respuesta.
+    AutomatedTestWidgetsFlutterBinding.instance.elapseBlocking(const Duration(minutes: 2));
+    await t.pump(Duration.zero);
+    respuesta.complete(await contesta(201, '{"id":"p1"}')(pedido));
+    await t.pump();
+    expect(r, 'p1');
+  });
+
   testWidgets('sin respuesta, el formulario vuelve a servir con todo lo escrito y pide mirar en Registros', (t) async {
     t.view.physicalSize = const Size(360, 700);
     t.view.devicePixelRatio = 1;
