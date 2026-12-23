@@ -7,6 +7,7 @@ import {
   Map as MapIcon, Home, Users, Baby, HeartHandshake, PlusCircle, ClipboardList, HeartPulse, BarChart3,
   FileSpreadsheet, ShieldCheck, LogOut, Plus, Menu, X, User, type LucideIcon,
 } from "lucide-react";
+import { salir } from "@/components/ui/Salida";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { ETIQUETA_ROL } from "@/lib/roles";
 import type { Perfil } from "@/lib/tipos";
@@ -58,9 +59,11 @@ export default function Navegacion({ perfil }: { perfil: Perfil }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reacción a la ruta, no un dato derivado
   useEffect(() => setHoja(""), [ruta]);
 
-  async function salir() {
-    await crearClienteNavegador().auth.signOut();
-    window.location.assign("/ingreso");
+  function cerrarSesion() {
+    salir(async () => {
+      await crearClienteNavegador().auth.signOut();
+      window.location.assign("/ingreso");
+    });
   }
 
   const enlace = (e: Enlace, clase: string) => {
@@ -92,7 +95,7 @@ export default function Navegacion({ perfil }: { perfil: Perfil }) {
             <span className="avatar avatar-propio">{iniciales(perfil.nombre_completo)}</span>
             <span><b>{perfil.nombre_completo}</b><small>{ETIQUETA_ROL[perfil.rol]}</small></span>
           </Link>
-          <button type="button" className="lateral-salir" onClick={() => void salir()} title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut size={16} /></button>
+          <button type="button" className="lateral-salir" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut size={16} /></button>
         </div>
       </aside>
 
@@ -131,7 +134,7 @@ export default function Navegacion({ perfil }: { perfil: Perfil }) {
                 {lista.map((g) => <div key={g.titulo}><p className="lateral-titulo">{g.titulo}</p><div className="hoja-lista">{g.enlaces.map((e) => enlace(e, "hoja-enlace"))}</div></div>)}
                 <div className="hoja-lista">
                   <Link href="/cuenta" className="hoja-enlace"><span className="nav-icono"><User size={17} /></span><span>Mi cuenta</span></Link>
-                  <button type="button" className="hoja-enlace hoja-salir" onClick={() => void salir()}><span className="nav-icono"><LogOut size={17} /></span><span>Cerrar sesión</span></button>
+                  <button type="button" className="hoja-enlace hoja-salir" onClick={cerrarSesion}><span className="nav-icono"><LogOut size={17} /></span><span>Cerrar sesión</span></button>
                 </div>
               </>
             )}

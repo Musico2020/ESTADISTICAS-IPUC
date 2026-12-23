@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Home, Pencil, Trash2 } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
+import { salir } from "@/components/ui/Salida";
 import FormularioCulto from "@/components/FormularioCulto";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import { DIAS, formatoPesos, type DatosCulto } from "@/lib/culto/validar";
@@ -68,7 +69,7 @@ export default function DetalleCulto() {
     return (
       <div className="pila">
         <div className="cabecera"><h1><Pencil size={26} /><span>Corregir culto</span></h1>
-          <button className="boton fantasma" onClick={() => setEditando(false)}>Cancelar</button></div>
+          <button className="boton fantasma" onClick={() => salir(() => setEditando(false))}>Cancelar</button></div>
         <FormularioCulto inicial={aDatos(c)} cultoId={c.id} conNombre={conNombre} alGuardar={() => { setEditando(false); void cargar(); }} />
       </div>
     );

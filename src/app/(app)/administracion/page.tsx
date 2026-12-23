@@ -41,6 +41,7 @@ export default function PaginaAdministracion() {
   const [cambiando, setCambiando] = useState<string[]>([]);
   const enCurso = useRef(new Set<string>());
   const [errorUsuario, setErrorUsuario] = useState("");
+  const [errorManzana, setErrorManzana] = useState("");
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
@@ -110,9 +111,11 @@ export default function PaginaAdministracion() {
   }
 
   async function alternarManzana(m: Manzana) {
-    const { error } = await crearClienteNavegador().from("manzanas").update({ activa: !m.activa }).eq("id", m.id);
-    if (error) {
-      setMensaje("No se pudo actualizar la manzana.");
+    setErrorManzana("");
+    const { data, error } = await crearClienteNavegador().from("manzanas").update({ activa: !m.activa }).eq("id", m.id).select("id");
+    // Sin error y sin filas: las políticas de la base no dejaron cambiarlo.
+    if (error || !data?.length) {
+      setErrorManzana(error ? "No se pudo actualizar la manzana." : "No tiene permiso para cambiar esta manzana.");
       return;
     }
     setManzanas((l) => l.map((x) => (x.id === m.id ? { ...x, activa: !x.activa } : x)));
@@ -302,6 +305,8 @@ export default function PaginaAdministracion() {
             <span>Buscar</span>
           </button>
         </form>
+
+        <AvisoAccion texto={errorManzana} />
 
         {manzanas.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>

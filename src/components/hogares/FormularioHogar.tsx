@@ -5,6 +5,7 @@ import CampoDireccion from "@/components/ui/CampoDireccion";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Falta, SiNo } from "@/components/ui/Controles";
 import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
+import { useSalida } from "@/components/ui/Salida";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
 import {
   aParametrosHogar, esMenor, hayMenores, hogarVacio, integranteVacio, PARENTESCOS, validarHogar,
@@ -27,6 +28,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
   const { formulario, irAlError } = usePrimerError();
   const [vuelta, setVuelta] = useState(0);
   const guardado = useGuardado(d);
+  const salida = useSalida(d);
   const [errores, setErrores] = useState<ErroresHogar>({});
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -88,10 +90,11 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
       setAviso(error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
       return;
     }
-    if (!otro) { alGuardar(data as string); return; }
+    if (!otro) { const id = data as string; salida.terminar(() => alGuardar(id)); return; }
     const vacio = hogarVacio(d.zona_id, cultoId);
     setD(vacio);
     guardado.mostrar(vacio);
+    salida.reiniciar(vacio);
     setClaves([0]);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });

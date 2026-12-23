@@ -1,11 +1,14 @@
 "use client";
 import { useMemo, useState, type FormEvent } from "react";
+import { AlertCircle } from "lucide-react";
 import CasasRecientes from "@/components/CasasRecientes";
 import { usePerfil } from "@/components/ContextoPerfil";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { Campo, ContadorFila, SiNo } from "@/components/ui/Controles";
 import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
+import { useSalida } from "@/components/ui/Salida";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
+import { avisoCasa, duenoAlElegir } from "@/lib/culto/casa";
 import type { CasaReciente } from "@/lib/culto/recientes";
 import { aFilaCulto, cultoVacio, validarCulto, type DatosCulto, type ErroresCulto } from "@/lib/culto/validar";
 import { textoFecha } from "@/lib/fecha";
@@ -31,6 +34,10 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
   // Cultos guardados con «registrar otro»: al cambiar, el formulario se crea de nuevo.
   const [vuelta, setVuelta] = useState(0);
   const guardado = useGuardado(d);
+  const salida = useSalida(d);
+  // La casa reciente de la que salió el punto, y el dueño que puso una de ellas (no la persona).
+  const [casaDelPunto, setCasaDelPunto] = useState<CasaReciente | null>(null);
+  const [duenoPuesto, setDuenoPuesto] = useState("");
 
   const permitidas = useMemo(() => zonasPermitidas(perfil, zonas), [perfil, zonas]);
   const marcador = useMemo(() => (d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : null), [d.lat, d.lon]);
@@ -44,6 +51,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     const zona = zonaDePunto(permitidas, lat, lon);
     const zonaFinal = puedeElegir && zona ? zona.id : d.zona_id;
     setD((a) => ({ ...a, lat, lon, precision_m: precision, zona_id: zonaFinal }));
+    setCasaDelPunto(null);
     quitarError("ubicacion");
     if (zonaFinal) quitarError("zona_id");
     setAvisoPunto(avisoFuera(zonaFinal, lat, lon));
@@ -62,7 +70,9 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
   }
 
   function elegirCasa(c: CasaReciente) {
-    setD((a) => ({ ...a, direccion: c.direccion, dueno_casa: c.dueno_casa, lat: c.lat, lon: c.lon, precision_m: null }));
+    setD((a) => ({ ...a, direccion: c.direccion, dueno_casa: duenoAlElegir(c.dueno_casa, a.dueno_casa, duenoPuesto), lat: c.lat, lon: c.lon, precision_m: null }));
+    if (c.dueno_casa) setDuenoPuesto(c.dueno_casa);
+    setCasaDelPunto(c);
     setErrores((e) => ({ ...e, direccion: undefined, ubicacion: undefined }));
     setAvisoPunto("");
   }
@@ -84,11 +94,14 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
       setAviso(r.error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
       return;
     }
-    if (!otro) { alGuardar(r.data as string); return; }
+    if (!otro) { salida.terminar(() => alGuardar(r.data as string)); return; }
     const vacio = { ...cultoVacio(d.zona_id), fecha: d.fecha };
     setD(vacio);
     guardado.mostrar(vacio);
+    salida.reiniciar(vacio);
     setAvisoPunto("");
+    setCasaDelPunto(null);
+    setDuenoPuesto("");
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
   }
@@ -96,6 +109,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
   const hermanos = entero(d.hermanos_sin_nombre) + (conNombre?.hermanos ?? 0);
   const amigos = entero(d.amigos_sin_nombre) + (conNombre?.amigos ?? 0);
   const total = hermanos + amigos + entero(d.ninos);
+  const otraCasa = avisoCasa(casaDelPunto, d.direccion);
 
   return (
     <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
@@ -113,6 +127,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
         {!cultoId && <CasasRecientes zonaId={d.zona_id} elegida={d.direccion} alElegir={elegirCasa} />}
         <CampoDireccion etiqueta="Dirección de la casa" ayuda="Ej: Calle 18B # 19-30" valor={d.direccion} error={errores.direccion}
           alCambiar={(v) => poner("direccion", v)} alUbicar={(lat, lon) => ubicar(lat, lon, null)} />
+        {otraCasa && <p className="aviso" role="status"><AlertCircle size={18} /><span>{otraCasa}</span></p>}
         <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} precision={d.precision_m} error={errores.ubicacion} aviso={avisoPunto} zonaId={d.zona_id} alUbicar={ubicar} />
       </section>
 

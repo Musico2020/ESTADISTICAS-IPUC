@@ -4,6 +4,7 @@ import CampoDireccion from "@/components/ui/CampoDireccion";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, SiNo } from "@/components/ui/Controles";
 import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
+import { useSalida } from "@/components/ui/Salida";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
 import { zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { aFilaPersona, ETIQUETA_ESTADO, personaVacia, validarPersona, type DatosPersona, type ErroresPersona, type EstadoSeguimiento } from "@/lib/persona/validar";
@@ -21,6 +22,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
   const { formulario, irAlError } = usePrimerError();
   const [vuelta, setVuelta] = useState(0);
   const guardado = useGuardado(d);
+  const salida = useSalida(d);
   const [errores, setErrores] = useState<ErroresPersona>({});
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -56,10 +58,11 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
       setAviso(r.error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
       return;
     }
-    if (!otro) { alGuardar(r.data.id); return; }
+    if (!otro) { const id = r.data.id; salida.terminar(() => alGuardar(id)); return; }
     const vacio = personaVacia(d.zona_id, cultoId);
     setD(vacio);
     guardado.mostrar(vacio);
+    salida.reiniciar(vacio);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
   }

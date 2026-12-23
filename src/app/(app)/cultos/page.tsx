@@ -2,7 +2,7 @@
 import type { Polygon } from "geojson";
 import { COLOR_CAPA } from "@/lib/mapa/capas";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Home, PlusCircle, Radio, AlertTriangle } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import SelectorPeriodo, { type Periodo } from "@/components/SelectorPeriodo";
@@ -41,19 +41,22 @@ export default function PaginaCultos() {
     });
   }, []);
 
+  // Solo se aplica la última respuesta: una carga anterior puede llegar después.
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const mio = ++turno.current;
     let c = crearClienteNavegador().from("cultos")
       .select("id,zona_id,fecha,dia_semana,direccion,dueno_casa,lat,lon,casa,hermanos,amigos,ninos,ofrenda,hubo_enfermos,culto_asistentes(nombre)")
       .gte("fecha", periodo.desde).lte("fecha", periodo.hasta).order("fecha", { ascending: false }).order("creado_en", { ascending: false }).limit(TOPE);
     if (zona) c = c.eq("zona_id", zona);
     const { data, error: fallo } = await c;
+    if (mio !== turno.current) return;
     setError(!!fallo);
     setCultos((data ?? []) as Culto[]);
     setCargado(true);
   }, [periodo, zona]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga al entrar y al cambiar los filtros
     void cargar();
   }, [cargar]);
 

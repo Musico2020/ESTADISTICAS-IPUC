@@ -5,6 +5,7 @@ import MapaDinamico from "@/components/MapaDinamico";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, ContadorFila, Falta } from "@/components/ui/Controles";
 import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
+import { useSalida } from "@/components/ui/Salida";
 import { hoyColombia, textoFecha } from "@/lib/fecha";
 import { construirCasos, reporteVacio, validarReporte, type DatosReporte, type Errores } from "@/lib/reporte/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
@@ -26,6 +27,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
   const { formulario, irAlError } = usePrimerError();
   const [vuelta, setVuelta] = useState(0);
   const guardado = useGuardado(d);
+  const salida = useSalida(d);
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [manzanas, setManzanas] = useState<Manzana[]>([]);
   const [errores, setErrores] = useState<Errores>({});
@@ -104,10 +106,11 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
       setFalloEnvio(error.code === "42501" ? sinPermiso : FALLO_GUARDAR);
       return;
     }
-    if (!otro) { alGuardar(data as string); return; }
+    if (!otro) { salida.terminar(() => alGuardar(data as string)); return; }
     const vacio = nuevo(d.zona_id, d.fecha_jornada);
     setD(vacio);
     guardado.mostrar(vacio);
+    salida.reiniciar(vacio);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
   }

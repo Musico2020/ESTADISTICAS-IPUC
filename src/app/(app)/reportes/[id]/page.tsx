@@ -21,6 +21,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
+import { salir } from "@/components/ui/Salida";
 import FormularioReporte from "@/components/FormularioReporte";
 import { reporteVacio, type DatosReporte } from "@/lib/reporte/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
@@ -124,7 +125,7 @@ export default function DetalleReporte() {
     return (
       <div className="pila">
         <div className="cabecera"><h1><Edit3 size={26} /><span>Corregir jornada</span></h1>
-          <button className="boton fantasma" onClick={() => setEditando(false)}>Cancelar</button></div>
+          <button className="boton fantasma" onClick={() => salir(() => setEditando(false))}>Cancelar</button></div>
         <FormularioReporte
           inicial={aDatos(r)}
           reporteId={r.id}

@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Pencil, Trash2, CalendarPlus, Crosshair, Home, Users, ArrowLeft } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
+import { salir } from "@/components/ui/Salida";
 import FormularioHogar from "@/components/hogares/FormularioHogar";
 import { Avatar, Etiquetas } from "@/components/ui/Datos";
 import { useGps } from "@/lib/gps";
@@ -102,7 +103,7 @@ export default function DetalleHogar() {
     return (
       <div className="pila">
         <div className="cabecera"><h1><Pencil size={26} /><span>Corregir hogar</span></h1>
-          <button className="boton fantasma" onClick={() => setEditando(false)}>Cancelar</button></div>
+          <button className="boton fantasma" onClick={() => salir(() => setEditando(false))}>Cancelar</button></div>
         <FormularioHogar inicial={aDatos(h)} alGuardar={() => { setEditando(false); void cargar(); }} />
       </div>
     );
