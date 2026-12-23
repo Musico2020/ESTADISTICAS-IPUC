@@ -10,7 +10,7 @@ import { hoyColombia, textoFecha } from "@/lib/fecha";
 import { construirCasos, reporteVacio, validarReporte, type DatosReporte, type Errores } from "@/lib/reporte/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
-import { FALLO_GUARDAR, FALLO_ZONAS } from "@/lib/territorio";
+import { falloAlGuardar, FALLO_ZONAS } from "@/lib/territorio";
 import { ETIQUETA_DIFICULTAD, type Dificultad, type Manzana, type Zona } from "@/lib/tipos";
 
 type Props = { inicial?: DatosReporte; reporteId?: string; alGuardar: (id: string) => void };
@@ -19,7 +19,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
   const perfil = usePerfil();
   const puedeElegir = eligeZona(perfil);
   const nuevo = (zona_id: string, fecha_jornada: string): DatosReporte => ({
-    ...reporteVacio(), zona_id, fecha_jornada, hogares_visitados: "0", personas_contactadas: "0", personas_aceptan_visita: "0",
+    ...reporteVacio(), zona_id, fecha_jornada,
     responsable_nombre: perfil.rol === "usuario" ? "" : perfil.nombre_completo,
     coordinador_nombre: perfil.rol === "usuario" ? "" : perfil.nombre_completo,
   });
@@ -77,7 +77,8 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
     setFalloEnvio("");
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
-    const { data, error } = await crearClienteNavegador().rpc("guardar_reporte", {
+    const enLinea = navigator.onLine;
+    const { data, error, status } = await crearClienteNavegador().rpc("guardar_reporte", {
       p_id: reporteId ?? null,
       p_reporte: {
         zona_id: d.zona_id,
@@ -100,13 +101,15 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
       p_manzanas: d.manzanas,
       p_casos: construirCasos(d),
     });
-    setEnviando(false);
     if (error) {
+      setEnviando(false);
       const sinPermiso = reporteId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar esta jornada.";
-      setFalloEnvio(error.code === "42501" ? sinPermiso : FALLO_GUARDAR);
+      setFalloEnvio(error.code === "42501" ? sinPermiso : falloAlGuardar(status, { nuevo: !reporteId, enLinea }));
       return;
     }
+    // Al salir sigue quieto hasta que cambie la página: así no se guarda dos veces.
     if (!otro) { salida.terminar(() => alGuardar(data as string)); return; }
+    setEnviando(false);
     const vacio = nuevo(d.zona_id, d.fecha_jornada);
     setD(vacio);
     guardado.mostrar(vacio);
@@ -134,7 +137,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
   const ninos = d.ninos_alcanzados === "" ? "Falta" : `${+d.ninos_alcanzados} ${+d.ninos_alcanzados === 1 ? "niño" : "niños"}`;
 
   return (
-    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
+    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate inert={enviando}>
       <Guardado visible={guardado.visible}>Jornada guardada. Ya puede registrar la siguiente.</Guardado>
 
       <LineaContexto texto={`${textoFecha(d.fecha_jornada)}, ${zonaActual?.nombre ?? "elija la zona"}`} abierta={!d.zona_id}>

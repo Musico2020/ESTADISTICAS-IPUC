@@ -22,3 +22,6 @@ export function contiene(area: Area, lat: number, lon: number) {
 export function zonaDePunto<T extends { id: string; geometria: Area }>(zonas: T[], lat: number, lon: number) {
   return zonas.find((z) => contiene(z.geometria, lat, lon)) ?? null;
 }
+
+/** Se muestra bajo el mapa cuando el punto le cambia la zona al formulario. */
+export const avisoCambioZona = (zona: string) => `La casa queda en ${zona}: se guardará en esa zona.`;

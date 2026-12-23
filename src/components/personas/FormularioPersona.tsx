@@ -3,14 +3,14 @@ import { useMemo, useState, type FormEvent } from "react";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, SiNo } from "@/components/ui/Controles";
-import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
+import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError, ZonaFija } from "@/components/ui/Formulario";
 import { useSalida } from "@/components/ui/Salida";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
-import { zonaDePunto } from "@/lib/mapa/zonaDePunto";
+import { avisoCambioZona, zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { aFilaPersona, ETIQUETA_ESTADO, personaVacia, validarPersona, type DatosPersona, type ErroresPersona, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { FALLO_GUARDAR, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
+import { falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosPersona; personaId?: string; cultoId?: string | null; alGuardar: (id: string) => void };
 
@@ -25,6 +25,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
   const salida = useSalida(d);
   const [errores, setErrores] = useState<ErroresPersona>({});
   const [aviso, setAviso] = useState("");
+  const [avisoPunto, setAvisoPunto] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   const permitidas = useMemo(() => zonasPermitidas(perfil, zonas), [perfil, zonas]);
@@ -35,6 +36,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
   function ubicar(lat: number, lon: number) {
     const zona = zonaDePunto(permitidas, lat, lon);
     setD((a) => ({ ...a, lat, lon, zona_id: puedeElegir && zona ? zona.id : a.zona_id }));
+    setAvisoPunto(puedeElegir && zona && zona.id !== d.zona_id ? avisoCambioZona(zona.nombre) : "");
     quitarError("zona_id");
   }
 
@@ -47,22 +49,26 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
     setAviso("");
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
+    const enLinea = navigator.onLine;
     const db = crearClienteNavegador();
     const fila = aFilaPersona(d);
     const r = personaId
       ? await db.from("personas").update(fila).eq("id", personaId).select("id").single()
       : await db.from("personas").insert(fila).select("id").single();
-    setEnviando(false);
     if (r.error || !r.data) {
+      setEnviando(false);
       const sinPermiso = personaId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar esta ficha.";
-      setAviso(r.error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
+      setAviso(r.error?.code === "42501" ? sinPermiso : falloAlGuardar(r.status, { nuevo: !personaId, enLinea }));
       return;
     }
+    // Al salir sigue quieto hasta que cambie la página: así no se guarda dos veces.
     if (!otro) { const id = r.data.id; salida.terminar(() => alGuardar(id)); return; }
+    setEnviando(false);
     const vacio = personaVacia(d.zona_id, cultoId);
     setD(vacio);
     guardado.mostrar(vacio);
     salida.reiniciar(vacio);
+    setAvisoPunto("");
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
   }
@@ -85,12 +91,15 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
   const nombreZona = zonas.find((z) => z.id === d.zona_id)?.nombre;
 
   return (
-    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
+    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate inert={enviando}>
       <Guardado visible={guardado.visible}>Ficha guardada. Ya puede registrar la siguiente.</Guardado>
 
-      <LineaContexto texto={nombreZona ?? "Elija la zona"} abierta={!d.zona_id}>
-        <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir={puedeElegir} error={errores.zona_id} alCambiar={(z) => poner("zona_id", z)} />
-      </LineaContexto>
+      {puedeElegir ? (
+        <LineaContexto texto={nombreZona ?? "Elija la zona"} abierta={!d.zona_id}>
+          <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir error={errores.zona_id}
+            alCambiar={(z) => { poner("zona_id", z); setAvisoPunto(""); }} />
+        </LineaContexto>
+      ) : <ZonaFija valor={d.zona_id} nombre={nombreZona} error={errores.zona_id} />}
 
       <section className="tarjeta pila">
         <h2>Datos del amigo</h2>
@@ -105,7 +114,7 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
         abierto={!!inicial && !!(inicial.direccion || inicial.familia || inicial.lat !== null)}>
         <CampoDireccion etiqueta="Dirección" ayuda="Ej: Calle 17 # 20-15" valor={d.direccion} error={errores.direccion}
           alCambiar={(v) => poner("direccion", v)} alUbicar={ubicar} />
-        <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} zonaId={d.zona_id} alUbicar={(lat, lon) => ubicar(lat, lon)} />
+        <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} aviso={avisoPunto} zonaId={d.zona_id} alUbicar={(lat, lon) => ubicar(lat, lon)} />
         {area("familia", "Familia")}
       </Plegable>
 

@@ -66,6 +66,11 @@ export function LineaContexto({ texto, abierta = false, children }: { texto: str
   );
 }
 
+/** La zona de una cuenta que no la elige: en el sitio de LineaContexto y con su aspecto, sin nada que abrir. */
+export function ZonaFija({ valor, nombre, error }: { valor: string; nombre?: string; error?: string }) {
+  return <div className="contexto"><p><b>{nombre ?? (valor ? "..." : "Sin zona")}</b></p><Falta>{error}</Falta></div>;
+}
+
 export function SelectorZona({ zonas, valor, nombre, puedeElegir, error, alCambiar }: {
   zonas: Zona[]; valor: string; nombre?: string; puedeElegir: boolean; error?: string; alCambiar: (id: string) => void;
 }) {

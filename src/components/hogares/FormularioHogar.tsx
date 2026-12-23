@@ -4,18 +4,18 @@ import { Baby, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import CampoDireccion from "@/components/ui/CampoDireccion";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Campo, Falta, SiNo } from "@/components/ui/Controles";
-import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError } from "@/components/ui/Formulario";
+import { BarraGuardar, esOtro, Guardado, LineaContexto, Plegable, SelectorZona, useGuardado, usePrimerError, ZonaFija } from "@/components/ui/Formulario";
 import { useSalida } from "@/components/ui/Salida";
 import UbicacionCasa from "@/components/ui/UbicacionCasa";
 import {
   aParametrosHogar, esMenor, hayMenores, hogarVacio, integranteVacio, PARENTESCOS, validarHogar,
   type DatosHogar, type ErroresHogar, type Integrante,
 } from "@/lib/hogar/validar";
-import { zonaDePunto } from "@/lib/mapa/zonaDePunto";
+import { avisoCambioZona, zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { FALLO_GUARDAR, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
+import { falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosHogar; cultoId?: string | null; alGuardar: (id: string) => void };
 type CampoHogar = Exclude<keyof DatosHogar, "integrantes">;
@@ -31,6 +31,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
   const salida = useSalida(d);
   const [errores, setErrores] = useState<ErroresHogar>({});
   const [aviso, setAviso] = useState("");
+  const [avisoPunto, setAvisoPunto] = useState("");
   const [enviando, setEnviando] = useState(false);
   // Clave fija de cada integrante: al quitar uno, los demás conservan abierto o cerrado su «Más datos».
   const [claves, setClaves] = useState(() => d.integrantes.map((_, n) => n));
@@ -71,6 +72,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
   function ubicar(lat: number, lon: number, precision: number | null = null) {
     const zona = zonaDePunto(permitidas, lat, lon);
     setD((a) => ({ ...a, lat, lon, precision_m: precision, zona_id: puedeElegir && zona ? zona.id : a.zona_id }));
+    setAvisoPunto(puedeElegir && zona && zona.id !== d.zona_id ? avisoCambioZona(zona.nombre) : "");
     setErrores((e) => ({ ...e, zona_id: undefined }));
   }
 
@@ -83,18 +85,22 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
     setAviso("");
     if (Object.values(encontrados).some(Boolean)) { irAlError(); return; }
     setEnviando(true);
-    const { data, error } = await crearClienteNavegador().rpc("guardar_hogar", aParametrosHogar(d));
-    setEnviando(false);
+    const enLinea = navigator.onLine;
+    const { data, error, status } = await crearClienteNavegador().rpc("guardar_hogar", aParametrosHogar(d));
     if (error || !data) {
+      setEnviando(false);
       const sinPermiso = d.id ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar este hogar.";
-      setAviso(error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
+      setAviso(error?.code === "42501" ? sinPermiso : falloAlGuardar(status, { nuevo: !d.id, enLinea }));
       return;
     }
+    // Al salir sigue quieto hasta que cambie la página: así no se guarda dos veces.
     if (!otro) { const id = data as string; salida.terminar(() => alGuardar(id)); return; }
+    setEnviando(false);
     const vacio = hogarVacio(d.zona_id, cultoId);
     setD(vacio);
     guardado.mostrar(vacio);
     salida.reiniciar(vacio);
+    setAvisoPunto("");
     setClaves([0]);
     setVuelta((n) => n + 1);
     window.scrollTo({ top: 0 });
@@ -103,12 +109,15 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
   const errorDe = (n: number, c: keyof Integrante) => errores.porIntegrante?.[n]?.[c];
 
   return (
-    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
+    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate inert={enviando}>
       <Guardado visible={guardado.visible}>Hogar guardado. Ya puede registrar el siguiente.</Guardado>
 
-      <LineaContexto texto={nombreZona ?? "Elija la zona"} abierta={!d.zona_id}>
-        <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir={puedeElegir} error={errores.zona_id} alCambiar={(z) => poner("zona_id", z)} />
-      </LineaContexto>
+      {puedeElegir ? (
+        <LineaContexto texto={nombreZona ?? "Elija la zona"} abierta={!d.zona_id}>
+          <SelectorZona zonas={permitidas} valor={d.zona_id} nombre={nombreZona} puedeElegir error={errores.zona_id}
+            alCambiar={(z) => { poner("zona_id", z); setAvisoPunto(""); }} />
+        </LineaContexto>
+      ) : <ZonaFija valor={d.zona_id} nombre={nombreZona} error={errores.zona_id} />}
 
       <section className="tarjeta pila">
         <h2>El hogar</h2>
@@ -117,7 +126,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
         </Campo>
         <CampoDireccion etiqueta="Dirección" ayuda="Ej: Calle 17 # 20-15" valor={d.direccion} error={errores.direccion}
           alCambiar={(v) => poner("direccion", v)} alUbicar={(lat, lon) => ubicar(lat, lon)} />
-        <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} precision={d.precision_m} zonaId={d.zona_id} alUbicar={ubicar} />
+        <UbicacionCasa zonas={zonas} sectores={sectores} marcador={marcador} precision={d.precision_m} aviso={avisoPunto} zonaId={d.zona_id} alUbicar={ubicar} />
       </section>
 
       <Plegable titulo="Contacto del hogar" resumen={d.telefono.trim() || d.atendio.trim() || "Opcional"} error={!!errores.telefono}

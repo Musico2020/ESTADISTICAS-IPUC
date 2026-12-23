@@ -682,6 +682,8 @@ td.numero { font-weight: 700; }
 .contexto > summary > b { text-wrap: balance; }
 .contexto > summary > span { margin-left: auto; color: var(--azul); font-weight: 700; }
 .contexto > div { padding: 6px 20px 20px; }
+.contexto > p { display: flex; align-items: center; min-height: 54px; padding: 8px 20px; }
+.contexto > .error { padding: 0 20px 12px; }
 /* El resumen conserva un ancho mínimo (se lee «Falta» u «Opcional»): con poco espacio, es el título el que baja de renglón. */
 .plegable > summary { display: grid; grid-template-columns: minmax(0, max-content) minmax(4.2em, 1fr) auto; }
 .plegable > summary > span { text-align: right; min-width: 0; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -12,10 +12,10 @@ import { avisoCasa, duenoAlElegir } from "@/lib/culto/casa";
 import type { CasaReciente } from "@/lib/culto/recientes";
 import { aFilaCulto, cultoVacio, validarCulto, type DatosCulto, type ErroresCulto } from "@/lib/culto/validar";
 import { textoFecha } from "@/lib/fecha";
-import { zonaDePunto } from "@/lib/mapa/zonaDePunto";
+import { avisoCambioZona, zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { FALLO_GUARDAR, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
+import { falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosCulto; cultoId?: string; conNombre?: { hermanos: number; amigos: number }; alGuardar: (id: string) => void };
 const entero = (t: string) => (/^\d+$/.test(t) ? +t : 0);
@@ -54,7 +54,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     setCasaDelPunto(null);
     quitarError("ubicacion");
     if (zonaFinal) quitarError("zona_id");
-    setAvisoPunto(avisoFuera(zonaFinal, lat, lon));
+    setAvisoPunto(avisoFuera(zonaFinal, lat, lon) || (zona && zonaFinal !== d.zona_id ? avisoCambioZona(zona.nombre) : ""));
   }
 
   function avisoFuera(zonaId: string, lat: number, lon: number) {
@@ -86,15 +86,18 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     setAviso("");
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
+    const enLinea = navigator.onLine;
     // Al corregir no se manda la lista (null): los nombres se quedan como están y la base suma los totales.
     const r = await crearClienteNavegador().rpc("guardar_culto", { p_culto: aFilaCulto(d, cultoId), p_asistentes: cultoId ? null : [] });
-    setEnviando(false);
     if (r.error || !r.data) {
+      setEnviando(false);
       const sinPermiso = cultoId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar este culto.";
-      setAviso(r.error?.code === "42501" ? sinPermiso : FALLO_GUARDAR);
+      setAviso(r.error?.code === "42501" ? sinPermiso : falloAlGuardar(r.status, { nuevo: !cultoId, enLinea }));
       return;
     }
+    // Al salir sigue quieto hasta que cambie la página: así no se guarda dos veces.
     if (!otro) { salida.terminar(() => alGuardar(r.data as string)); return; }
+    setEnviando(false);
     const vacio = { ...cultoVacio(d.zona_id), fecha: d.fecha };
     setD(vacio);
     guardado.mostrar(vacio);
@@ -112,7 +115,7 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
   const otraCasa = avisoCasa(casaDelPunto, d.direccion);
 
   return (
-    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate>
+    <form ref={formulario} key={vuelta} className="formulario" onSubmit={enviar} noValidate inert={enviando}>
       <Guardado visible={guardado.visible}>Culto guardado. Ya puede registrar el siguiente.</Guardado>
 
       <LineaContexto texto={`${textoFecha(d.fecha)}, ${nombreZona ?? "elija la zona"}`} abierta={!d.zona_id}>
