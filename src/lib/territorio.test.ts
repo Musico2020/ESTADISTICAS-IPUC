@@ -72,6 +72,15 @@ describe("límite de un guardado", () => {
     await vi.advanceTimersByTimeAsync(44_000);
     expect(await r).toBe(respuesta);
   });
+  it("si el reloj venció con la página detenida, gana la respuesta que ya había llegado", async () => {
+    // Con «¿Salir sin guardar?» abierta la página no corre: al cerrarla, el reloj vencido pasa antes que la respuesta.
+    const respuesta = { data: "id", error: null, status: 200 };
+    let leer = () => {};
+    const r = conLimite(() => new Promise<typeof respuesta>((ok) => { leer = () => ok(respuesta); }));
+    vi.advanceTimersToNextTimer();
+    leer();
+    expect(await r).toBe(respuesta);
+  });
 });
 
 describe("carga de una ficha", () => {

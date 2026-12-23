@@ -33,10 +33,12 @@ export const falloAlGuardar = (status: number, { nuevo, enLinea }: { nuevo: bool
  */
 export const conLimite = <R extends { status: number }>(guardar: (corte: AbortSignal) => PromiseLike<R>) => new Promise<R>((listo, mal) => {
   const control = new AbortController();
-  setTimeout(() => {
+  const cortar = () => {
     control.abort();
     listo({ data: null, error: { message: "Sin respuesta", code: "" }, status: 0 } as unknown as R);
-  }, 45_000);
+  };
+  // En dos pasos: si la página estuvo detenida (la pregunta de salir abierta), así se lee antes la respuesta que ya había llegado.
+  setTimeout(() => setTimeout(cortar, 1_000), 44_000);
   guardar(control.signal).then(listo, mal);
 });
 
