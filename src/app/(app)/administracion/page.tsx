@@ -101,6 +101,7 @@ export default function PaginaAdministracion() {
 
   async function buscar(e: FormEvent) {
     e.preventDefault();
+    setErrorManzana("");
     const { data } = await crearClienteNavegador()
       .from("manzanas")
       .select("*")

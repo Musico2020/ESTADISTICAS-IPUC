@@ -15,7 +15,8 @@ function Contenido() {
     <div className="pila">
       <h1>Nuevo amigo</h1>
       {culto && <p className="tenue">Quedará vinculado al culto donde asistió.</p>}
-      <FormularioPersona cultoId={culto} alGuardar={(id) => router.push(`/amigos/${id}`)} />
+      {/* Con otro culto, o sin él, es otro formulario: empieza de cero. */}
+      <FormularioPersona key={culto ?? ""} cultoId={culto} alGuardar={(id) => router.push(`/amigos/${id}`)} />
     </div>
   );
 }

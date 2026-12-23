@@ -17,7 +17,8 @@ function Contenido() {
         <h1>Nuevo hogar BIS</h1>
         <p className="tenue">Anote la familia completa: adultos, jóvenes y niños que viven en la casa.</p>
       </div>
-      <FormularioHogar cultoId={culto} alGuardar={(id) => router.push(`/bis/${id}`)} />
+      {/* Con otro culto, o sin él, es otro formulario: empieza de cero. */}
+      <FormularioHogar key={culto ?? ""} cultoId={culto} alGuardar={(id) => router.push(`/bis/${id}`)} />
     </div>
   );
 }
