@@ -397,8 +397,6 @@ void main() {
         'pide oración del hogar': () => siNo(t, '¿El hogar pide oración?', 0, false),
         'autorización': () => casilla(t, 'autorizó', false),
         'seguimiento del hogar': () => elegir(t, 'Seguimiento del hogar', 'congregado'),
-        'latitud': () => tocarMapa(t, const LatLng(10.006, -73.995)),
-        'longitud': () => tocarMapa(t, const LatLng(10.005, -73.994)),
         'precisión': () => gpsEn(const LatLng(10.005, -73.995), 9),
         'parentesco': () => elegir(t, 'Parentesco', 'Nieto'),
         'enfermo': () => siNo(t, '¿Está enfermo?'),
@@ -407,6 +405,11 @@ void main() {
         'seguimiento': () => elegir(t, 'Seguimiento', 'congregado'),
         'escuela dominical': () => siNo(t, '¿Va a la escuela dominical?'),
         'otro integrante': () => tocar(t, 'Agregar integrante'),
+      });
+      // Tocar el mapa borra la precisión del GPS: sin ella guardada, solo las coordenadas pueden delatar el cambio.
+      await preguntaCadaCambio(t, (s) => hogar(s, {...r, 'precision_m': null}), {
+        'latitud': () => tocarMapa(t, const LatLng(10.006, -73.995)),
+        'longitud': () => tocarMapa(t, const LatLng(10.005, -73.994)),
       });
     });
 

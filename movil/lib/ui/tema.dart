@@ -32,6 +32,17 @@ Color colorSeccion(SeccionRegistro s) => switch (s) {
       SeccionRegistro.evangelismo => Colores.evangelismo,
     };
 
+/// Color de una cifra grande de sección, en un tono que se lee (4.5:1) sobre su tarjeta clara u oscura.
+Color colorCifra(Color seccion, Brightness brillo) {
+  final oscuro = brillo == Brightness.dark;
+  return switch (seccion) {
+    Colores.evangelismo => Color(oscuro ? 0xFF93C5FD : 0xFF1D4ED8),
+    Colores.cultos => Color(oscuro ? 0xFF34D399 : 0xFF065F46),
+    Colores.vis => Color(oscuro ? 0xFFFB923C : 0xFF9A3412),
+    _ => seccion,
+  };
+}
+
 const letraTitulo = 'BricolageGrotesque';
 
 /// Tema de la app: azul noche en las barras, dorado en la acción principal (FilledButton) y azul en lo demás.

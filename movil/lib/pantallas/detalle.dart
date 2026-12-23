@@ -63,7 +63,11 @@ class _PantallaDetalleState extends State<PantallaDetalle> {
                   ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Este registro no existe o no tiene permiso para verlo.')))
                   : RefreshIndicator(
                       onRefresh: _cargar,
-                      child: ListView(padding: const EdgeInsets.all(16), children: [..._encabezado(_r!), ..._contenido(_r!)]),
+                      child: ListView(
+                        // La última tarjeta queda por encima de los botones del celular.
+                        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
+                        children: [..._encabezado(_r!), ..._contenido(_r!)],
+                      ),
                     ),
     );
   }

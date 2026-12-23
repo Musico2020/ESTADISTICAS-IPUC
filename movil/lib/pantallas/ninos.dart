@@ -33,12 +33,18 @@ class _PantallaNinosState extends State<PantallaNinos> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => DraggableScrollableSheet(
+      // Al estirar la ficha no queda debajo de la hora ni de los botones del celular.
+      useSafeArea: true,
+      builder: (hoja) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.7,
-        builder: (_, desplazar) => ListView(controller: desplazar, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+        builder: (_, desplazar) => ListView(controller: desplazar, padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(hoja).bottom), children: [
           Row(children: [
-            CircleAvatar(radius: 24, backgroundColor: Colores.vis, child: Text(_iniciales(n['nombre'] as String), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              child: Text(_iniciales(n['nombre'] as String), style: TextStyle(color: Theme.of(context).colorScheme.onSecondaryContainer, fontWeight: FontWeight.w800)),
+            ),
             const SizedBox(width: 12),
             Expanded(child: Text(n['nombre'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
           ]),
@@ -129,7 +135,7 @@ class _Cifra extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
           child: Column(children: [
-            Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+            Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: colorCifra(color, Theme.of(context).brightness))),
             Text(texto, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),

@@ -54,88 +54,92 @@ class _PantallaInicioState extends State<PantallaInicio> {
     final fecha = textoFecha(hoyIso()).replaceFirst('Hoy, ', '');
     final nombre = p.nombre.split(' ').first;
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async => setState(() => _resumen = _Resumen.cargar(s)),
-        child: ListView(padding: EdgeInsets.zero, children: [
-          Stack(clipBehavior: Clip.none, children: [
-            // Con esta opacidad el texto blanco se lee (4.5:1) aun sobre una casa encendida.
-            const Positioned.fill(
-              child: ColoredBox(color: Colores.navy, child: Opacity(opacity: 0.55, child: CustomPaint(painter: Plano()))),
-            ),
-            Container(
-              padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 12, 70),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
+      body: Stack(children: [
+        RefreshIndicator(
+          onRefresh: () async => setState(() => _resumen = _Resumen.cargar(s)),
+          child: ListView(padding: EdgeInsets.zero, children: [
+            Stack(clipBehavior: Clip.none, children: [
+              // Con esta opacidad el texto blanco se lee (4.5:1) aun sobre una casa encendida.
+              const Positioned.fill(
+                child: ColoredBox(color: Colores.navy, child: Opacity(opacity: 0.55, child: CustomPaint(painter: Plano()))),
+              ),
+              Container(
+                padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 12, 70),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11)),
+                      child: ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo-ipuc.png', width: 34, height: 34, fit: BoxFit.cover)),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(child: Text('IPUC Dangond', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+                    IconButton(
+                      tooltip: 'Cerrar sesión',
+                      style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14)),
+                      icon: const Icon(Icons.logout, color: Colors.white),
+                      onPressed: s.repo.salir,
+                    ),
+                  ]),
+                  const SizedBox(height: 18),
+                  Text('¡Hola, $nombre!', style: const TextStyle(color: Colors.white, fontFamily: letraTitulo, fontSize: 25, fontWeight: FontWeight.w600)),
+                  Text(fecha[0].toUpperCase() + fecha.substring(1), style: const TextStyle(color: Colors.white)),
+                  const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11)),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo-ipuc.png', width: 34, height: 34, fit: BoxFit.cover)),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(child: Text('IPUC Dangond', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
-                  IconButton(
-                    tooltip: 'Cerrar sesión',
-                    style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14)),
-                    icon: const Icon(Icons.logout, color: Colors.white),
-                    onPressed: s.repo.salir,
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                    decoration: BoxDecoration(color: Colores.navy2, borderRadius: BorderRadius.circular(99)),
+                    child: Text('${etiquetaRol[p.rol]}${alcance.isEmpty ? '' : ', $alcance'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
                   ),
                 ]),
-                const SizedBox(height: 18),
-                Text('¡Hola, $nombre!', style: const TextStyle(color: Colors.white, fontFamily: letraTitulo, fontSize: 25, fontWeight: FontWeight.w600)),
-                Text(fecha[0].toUpperCase() + fecha.substring(1), style: const TextStyle(color: Colors.white)),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                  decoration: BoxDecoration(color: Colores.navy2, borderRadius: BorderRadius.circular(99)),
-                  child: Text('${etiquetaRol[p.rol]}${alcance.isEmpty ? '' : ', $alcance'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+              ),
+              Positioned(
+                left: 16, right: 16, bottom: -44,
+                child: FutureBuilder<_Resumen>(
+                  future: _resumen,
+                  builder: (context, r) {
+                    String v(int Function(_Resumen) f, [String sufijo = '']) => r.hasData ? '${f(r.data!)}$sufijo' : (r.hasError ? '-' : '…');
+                    return Container(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: const [BoxShadow(color: Color(0x330B1B3F), blurRadius: 24, offset: Offset(0, 10))],
+                      ),
+                      child: Row(children: [
+                        _Dato(v((x) => x.avance, '%'), 'Manzanas', Colores.evangelismo),
+                        _Dato(v((x) => x.cultos), 'Cultos', Colores.cultos),
+                        _Dato(v((x) => x.hogares), 'Hogares BIS', Colores.vis),
+                      ]),
+                    );
+                  },
                 ),
+              ),
+            ]),
+            const SizedBox(height: 60),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(children: [
+                for (var i = 0; i < opcionesRegistro.length; i += 2) ...[
+                  // Las dos tarjetas de una fila quedan de la misma altura, también con letra grande.
+                  IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final (n, o) in opcionesRegistro.sublist(i, i + 2).indexed) ...[
+                        if (n > 0) const SizedBox(width: 12),
+                        _Mosaico(o.icono, o.titulo, o.detalle, () => _ir(o.pantalla(s))),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _Ancho(onTap: () => _ir(PantallaMapa(sesion: s))),
+                const SizedBox(height: 24),
               ]),
             ),
-            Positioned(
-              left: 16, right: 16, bottom: -44,
-              child: FutureBuilder<_Resumen>(
-                future: _resumen,
-                builder: (context, r) {
-                  String v(int Function(_Resumen) f, [String sufijo = '']) => r.hasData ? '${f(r.data!)}$sufijo' : (r.hasError ? '-' : '…');
-                  return Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [BoxShadow(color: Color(0x330B1B3F), blurRadius: 24, offset: Offset(0, 10))],
-                    ),
-                    child: Row(children: [
-                      _Dato(v((x) => x.avance, '%'), 'Manzanas', Colores.evangelismo),
-                      _Dato(v((x) => x.cultos), 'Cultos', Colores.cultos),
-                      _Dato(v((x) => x.hogares), 'Hogares BIS', Colores.vis),
-                    ]),
-                  );
-                },
-              ),
-            ),
           ]),
-          const SizedBox(height: 60),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(children: [
-              for (var i = 0; i < opcionesRegistro.length; i += 2) ...[
-                // Las dos tarjetas de una fila quedan de la misma altura, también con letra grande.
-                IntrinsicHeight(
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final (n, o) in opcionesRegistro.sublist(i, i + 2).indexed) ...[
-                      if (n > 0) const SizedBox(width: 12),
-                      _Mosaico(o.icono, o.titulo, o.detalle, () => _ir(o.pantalla(s))),
-                    ],
-                  ]),
-                ),
-                const SizedBox(height: 12),
-              ],
-              _Ancho(onTap: () => _ir(PantallaMapa(sesion: s))),
-              const SizedBox(height: 24),
-            ]),
-          ),
-        ]),
-      ),
+        ),
+        // La hora y la batería quedan sobre azul, sin que el texto les pase por debajo al desplazar.
+        Positioned(left: 0, right: 0, top: 0, height: MediaQuery.paddingOf(context).top, child: const ColoredBox(color: Colores.navy)),
+      ]),
     );
   }
 }
@@ -148,7 +152,7 @@ class _Dato extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
         child: Column(children: [
-          Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+          Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: colorCifra(color, Theme.of(context).brightness))),
           Text(texto, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
         ]),
       );

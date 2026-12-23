@@ -109,7 +109,7 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.sesion, c = _config, color = colorSeccion(_seccion);
+    final s = widget.sesion, c = _config;
     final filas = _filas == null ? null : buscar(_filas!, _buscar.text, c.textoBusqueda);
     final textoPeriodo = _periodo == Periodo.rango && _desde != null ? '${fechaCorta(_desde!)} – ${fechaCorta(_hasta!)}' : _periodos[_periodo]!;
     return Scaffold(
@@ -123,7 +123,8 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  avatar: CircleAvatar(backgroundColor: colorSeccion(x), radius: 6),
+                  // La elegida cambia el punto de color por el visto bueno: encima del punto no se distinguía.
+                  avatar: x == _seccion ? null : CircleAvatar(backgroundColor: colorSeccion(x), radius: 6),
                   label: Text(configDe(x).titulo),
                   selected: x == _seccion,
                   selectedColor: Theme.of(context).colorScheme.secondaryContainer,
@@ -141,7 +142,8 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
               decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'Buscar en ${c.titulo.toLowerCase()}',
+                // BIS es una sigla: va en mayúsculas.
+                hintText: 'Buscar en ${_seccion == SeccionRegistro.bis ? c.titulo : c.titulo.toLowerCase()}',
                 suffixIcon: _buscar.text.isEmpty
                     ? null
                     : IconButton(tooltip: 'Borrar', icon: const Icon(Icons.clear), onPressed: () => setState(_buscar.clear)),
@@ -183,7 +185,6 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
                       filas: filas,
                       totales: c.totales(filas),
                       vacio: c.vacio,
-                      color: color,
                       alTocar: _abrir,
                       alRecargar: _cargar,
                     ),

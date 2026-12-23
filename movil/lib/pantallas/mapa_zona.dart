@@ -99,7 +99,7 @@ class _PantallaMapaState extends State<PantallaMapa> {
     final alcanzadas = manzanas.where((m) => m.activa && _alcanzadas.contains(m.id)).length;
     final activas = manzanas.where((m) => m.activa).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Mapa de mi zona'), actions: [
+      appBar: AppBar(title: const FittedBox(fit: BoxFit.scaleDown, child: Text('Mapa de mi zona')), actions: [
         IconButton(
           tooltip: _satelite ? 'Ver mapa' : 'Ver satélite',
           icon: Icon(_satelite ? Icons.map : Icons.satellite_alt),

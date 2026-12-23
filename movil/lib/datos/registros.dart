@@ -10,10 +10,12 @@ typedef Fila = Map<String, dynamic>;
 /// Una columna de la tabla: título, ancho relativo, si es numérica (va a la derecha),
 /// el texto de sus líneas (una o dos) y la clave para ordenar.
 class Columna {
-  const Columna(this.titulo, {required this.lineas, required this.orden, this.ancho = 1, this.numero = false});
+  const Columna(this.titulo, {required this.lineas, required this.orden, this.ancho = 1, this.numero = false, this.fecha = false});
   final String titulo;
   final int ancho;
   final bool numero;
+  /// Columna de fecha: ancho fijo según la letra, sin repartir, para que la fecha se vea entera.
+  final bool fecha;
   final List<String> Function(Fila) lineas;
   final Comparable<dynamic> Function(Fila) orden;
 }
@@ -100,7 +102,7 @@ int _cuantos(List<Fila> filas, String campo) => filas.where((f) => f[campo] == t
 String situacion(Fila f) =>
     [if (f['entrego_vida'] == true) '✝', if (f['pide_oracion'] == true) '🙏', if (f['enfermo'] == true) '✚'].join(' ');
 
-Columna _registrado() => Columna('Registrado', ancho: 2,
+Columna _registrado() => Columna('Fecha', fecha: true,
     lineas: (f) => [fechaCorta(fechaColombia(f['creado_en'] as String))], orden: (f) => f['creado_en'] as String);
 
 final _cultos = ConfigSeccion(
@@ -109,7 +111,7 @@ final _cultos = ConfigSeccion(
   detalle: '*,editable,zonas(nombre),culto_asistentes(id,tipo,nombre,telefono)',
   vacio: 'No hay cultos registrados en este período.',
   columnas: [
-    Columna('Fecha', ancho: 2, lineas: (f) => [diasCortos[aEntero(f['dia_semana'])], fechaCorta(f['fecha'] as String)], orden: (f) => f['fecha'] as String),
+    Columna('Fecha', fecha: true, lineas: (f) => [diasCortos[aEntero(f['dia_semana'])], fechaCorta(f['fecha'] as String)], orden: (f) => f['fecha'] as String),
     Columna('Dueño / dirección', ancho: 5, lineas: (f) {
       final dueno = (f['dueno_casa'] as String?)?.trim() ?? '';
       final dir = f['direccion'] as String;
@@ -119,7 +121,7 @@ final _cultos = ConfigSeccion(
       return normalizar(dueno.isEmpty ? f['direccion'] as String : dueno);
     }),
     Columna('Asist.', ancho: 2, numero: true, lineas: (f) => ['${_asistencia(f)}'], orden: _asistencia),
-    Columna('Ofrenda', ancho: 3, numero: true, lineas: (f) => [formatoPesos(aEntero(f['ofrenda']))], orden: (f) => aEntero(f['ofrenda'])),
+    Columna('Ofrenda', ancho: 4, numero: true, lineas: (f) => [formatoPesos(aEntero(f['ofrenda']))], orden: (f) => aEntero(f['ofrenda'])),
   ],
   textoBusqueda: (f) => [f['direccion'], f['dueno_casa'], for (final a in _lista(f['culto_asistentes'])) a['nombre']].whereType<String>().join(' '),
   totales: (filas) => [
@@ -141,7 +143,7 @@ final _bis = ConfigSeccion(
         orden: (f) => normalizar(f['familia'] as String)),
     Columna('Integr.', ancho: 2, numero: true, lineas: (f) => ['${_lista(f['personas']).length} (${_ninos(f)})'],
         orden: (f) => _lista(f['personas']).length),
-    Columna('Seguimiento', ancho: 3, lineas: (f) => [estadosSeguimiento[f['estado_seguimiento']] ?? '${f['estado_seguimiento']}'],
+    Columna('Seguimiento', ancho: 4, lineas: (f) => [estadosSeguimiento[f['estado_seguimiento']] ?? '${f['estado_seguimiento']}'],
         orden: (f) => f['estado_seguimiento'] as String),
   ],
   textoBusqueda: (f) => '${f['familia']} ${f['direccion']}',
@@ -180,11 +182,11 @@ final _evangelismo = ConfigSeccion(
   detalle: '*,editable,zonas(nombre),reporte_manzanas(manzana_id),casos_especiales(tipo,descripcion)',
   vacio: 'No hay jornadas registradas en este período.',
   columnas: [
-    Columna('Fecha', ancho: 2, lineas: (f) => [fechaCorta(f['fecha_jornada'] as String)], orden: (f) => f['fecha_jornada'] as String),
+    Columna('Fecha', fecha: true, lineas: (f) => [fechaCorta(f['fecha_jornada'] as String)], orden: (f) => f['fecha_jornada'] as String),
     Columna('Responsable / zona', ancho: 5, lineas: (f) => [f['responsable_nombre'] as String, zonaDe(f)],
         orden: (f) => normalizar(f['responsable_nombre'] as String)),
-    Columna('Hogares', ancho: 2, numero: true, lineas: (f) => ['${aEntero(f['hogares_visitados'])}'], orden: (f) => aEntero(f['hogares_visitados'])),
-    Columna('Personas', ancho: 2, numero: true, lineas: (f) => ['${aEntero(f['personas_contactadas'])}'], orden: (f) => aEntero(f['personas_contactadas'])),
+    Columna('Hogares', ancho: 3, numero: true, lineas: (f) => ['${aEntero(f['hogares_visitados'])}'], orden: (f) => aEntero(f['hogares_visitados'])),
+    Columna('Personas', ancho: 3, numero: true, lineas: (f) => ['${aEntero(f['personas_contactadas'])}'], orden: (f) => aEntero(f['personas_contactadas'])),
   ],
   textoBusqueda: (f) => '${f['responsable_nombre']} ${f['direccion'] ?? ''}',
   totales: (filas) => [
