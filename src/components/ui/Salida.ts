@@ -258,7 +258,9 @@ export function useSalida<T>(datos: T) {
       const protegido = !!sucio?.() && sucio === propio.current;
       if (!protegido && (window.location.pathname !== ruta.current || (!propio.current && sucio?.()))) return;
       sucio = null;
-      void quitarGuarda().then(seguir);
+      // El formulario queda quieto hasta que la página cambie. Si el cambio se pierde (un enlace a la misma página lo
+      // descarta), se pide otra vez; una corrección se cierra en el acto y no se repite.
+      void quitarGuarda().then(() => { seguir(); setTimeout(() => { if (propio.current) seguir(); }, 8000); });
     },
   };
 }

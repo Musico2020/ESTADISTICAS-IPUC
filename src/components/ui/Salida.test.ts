@@ -162,9 +162,11 @@ async function pestana(rutas: string[], { limite = 0, conNavigation = true, otro
         /** Lo que hace el formulario cuando responde el guardado. */
         responde: () => c.salida.terminar(() => {
           guardados();
-          // Como el router de Next: la página nueva llega después.
-          setTimeout(() => { history.pushState({ __NA: true }, "", "/ficha/7"); t.router = absoluta("/ficha/7"); }, 5);
+          // Como el router de Next: la página nueva llega después, y con ella el formulario se desmonta.
+          setTimeout(() => { history.pushState({ __NA: true }, "", "/ficha/7"); t.router = absoluta("/ficha/7"); c.desmontar(); }, 5);
         }),
+        /** Con un «seguir» que no cambia de página. */
+        terminar: (seguir: () => void) => c.salida.terminar(seguir),
         otro(v = "") { texto = v; c.salida.reiniciar({ texto: v }); },
         cerrar: c.desmontar,
       };
@@ -476,5 +478,16 @@ describe("salir sin guardar: tiempos", () => {
     t.atras(); await t.paso(); await t.avanzar(2); // el segundo Atrás ya dejó la dirección en la lista
     t.enlace("/lista"); await t.correr();
     expect([t.preguntas, t.pantalla()]).toEqual([2, "/nuevo"]);
+  });
+});
+
+describe("salir sin guardar: el cambio de página que se pierde", () => {
+  it.each([["sigue ahí", false, 2], ["se cerró", true, 1]] as const)("si a los 8 s el formulario %s, seguir corre las veces debidas", async (_, cerrar, veces) => {
+    const { t, f } = await escrito();
+    const seguir = vi.fn();
+    f.terminar(seguir); await t.avanzar(100);
+    if (cerrar) f.cerrar();
+    await t.avanzar(8000);
+    expect(seguir).toHaveBeenCalledTimes(veces);
   });
 });
