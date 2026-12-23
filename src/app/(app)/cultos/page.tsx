@@ -2,7 +2,7 @@
 import type { Polygon } from "geojson";
 import { COLOR_CAPA } from "@/lib/mapa/capas";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Home, PlusCircle, Radio, AlertTriangle } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import SelectorPeriodo, { type Periodo } from "@/components/SelectorPeriodo";
@@ -70,7 +70,7 @@ export default function PaginaCultos() {
     const personas = (c: Culto) => c.hermanos + c.amigos + c.ninos;
     const numero = (titulo: string, de: (c: Culto) => number): Columna<Culto> => ({ titulo, numero: true, celda: de, orden: de, total: suma(de) });
     return [
-      { titulo: "Fecha", celda: (c) => <Link href={`/cultos/${c.id}`}>{DIAS[c.dia_semana]} <span style={{ whiteSpace: "nowrap" }}>{c.fecha}</span></Link>, orden: (c) => c.fecha },
+      { titulo: "Fecha", celda: (c) => <Link className="enlace-celda" href={`/cultos/${c.id}`}>{DIAS[c.dia_semana]} <span style={{ whiteSpace: "nowrap" }}>{c.fecha}</span></Link>, orden: (c) => c.fecha },
       { titulo: "Casa", celda: (c) => <>{c.direccion}{c.dueno_casa && <small>{c.dueno_casa}</small>}</>, orden: (c) => c.direccion },
       { titulo: "Zona", celda: (c) => <span className="zona-etiqueta">{nombreZona(c.zona_id)}</span>, orden: (c) => nombreZona(c.zona_id) },
       numero("Hermanos", (c) => c.hermanos), numero("Amigos", (c) => c.amigos), numero("Niños", (c) => c.ninos), numero("Total", personas),
@@ -117,22 +117,28 @@ export default function PaginaCultos() {
 
       <div className="rejilla-kpi">
         <Kpi valor={visibles.length} texto={visibles.length === 1 ? "Culto" : "Cultos"} />
-        <Kpi valor={t.hermanos} texto="Hermanos" />
-        <Kpi valor={t.amigos} texto="Amigos" />
-        <Kpi valor={t.ninos} texto="Niños" />
-        <Kpi valor={formatoPesos(t.ofrenda)} texto="Ofrenda" />
+        <Kpi valor={t.hermanos} texto={t.hermanos === 1 ? "Hermano" : "Hermanos"} />
+        <Kpi valor={t.amigos} texto={t.amigos === 1 ? "Amigo" : "Amigos"} />
+        <Kpi valor={t.ninos} texto={t.ninos === 1 ? "Niño" : "Niños"} />
+        {/* El «$» no se separa de la cifra; si es larga, la letra se achica. */}
+        <Kpi valor={formatoPesos(t.ofrenda).replace(" ", "\u00a0")} texto="Ofrenda" larga />
       </div>
 
       <MapaPuntosDinamico zonas={zonas} sectores={sectores} puntos={puntos} />
 
-      {visibles.length > 0 ? <TablaDatos nombre="Cultos en casas" columnas={columnas} filas={visibles} inicial={{ titulo: "Fecha", descendente: true }} />
-        : cargado && !error && <Vacio icono={<Home size={26} />}
+      <TablaDatos nombre="Cultos en casas" columnas={columnas} filas={visibles} inicial={{ titulo: "Fecha", descendente: true }}
+        reinicio={[busqueda, periodo.desde, periodo.hasta, zona].join("|")}
+        vacio={cargado && !error && <Vacio icono={<Home size={26} />}
           titulo={cultos.length ? "Ningún culto coincide con la búsqueda" : "No hay cultos en este período"}
-          texto={cultos.length ? "Pruebe con menos palabras." : "Cambie el período o registre el primero."} />}
+          texto={cultos.length ? "Pruebe con menos palabras." : "Cambie el período o registre el primero."} />} />
     </div>
   );
 }
 
-function Kpi({ valor, texto }: { valor: number | string; texto: string }) {
-  return <div className="kpi"><b>{valor}</b><span>{texto}</span></div>;
+function Kpi({ valor, texto, larga }: { valor: number | string; texto: string; larga?: boolean }) {
+  return (
+    <div className={larga ? "kpi kpi-larga" : "kpi"} style={larga ? { "--letras": String(valor).length } as CSSProperties : undefined}>
+      <b>{valor}</b><span>{texto}</span>
+    </div>
+  );
 }

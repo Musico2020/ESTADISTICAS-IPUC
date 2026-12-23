@@ -416,6 +416,9 @@ a:hover { text-decoration: underline; }
 .kpi-icono { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--marca-fondo); color: var(--marca); flex-shrink: 0; }
 .kpi b { display: block; font-size: clamp(1.4rem, 3vw, 1.8rem); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--texto); }
 .kpi span { color: var(--tenue); font-size: 0.82rem; font-weight: 600; }
+/* Cifra larga (pesos): no se parte; la letra se achica según la tarjeta y el número de letras. */
+.kpi-larga { container-type: inline-size; }
+.kpi-larga b { white-space: nowrap; font-size: min(clamp(1.4rem, 3vw, 1.8rem), calc(180cqi / var(--letras))); }
 .rejilla-kpi > .kpi:nth-child(5n+1):not([data-seccion]) { --marca: var(--c-evangelismo); }
 .rejilla-kpi > .kpi:nth-child(5n+2):not([data-seccion]) { --marca: var(--c-cultos); }
 .rejilla-kpi > .kpi:nth-child(5n+3):not([data-seccion]) { --marca: var(--c-vis); }
@@ -461,15 +464,16 @@ td.numero { font-weight: 700; }
 .tabla-datos td > div { overflow-wrap: anywhere; }
 .tabla-datos td.numero { white-space: nowrap; }
 .tabla-datos td small { display: block; color: var(--tenue); }
-/* El enlace llena su celda para acertarle sin apuntar al texto. */
-.tabla-datos td a { display: block; margin: -12px -10px; padding: 12px 10px; }
+/* El enlace que lo pida llena su celda, para acertarle sin apuntar al texto. */
+.tabla-datos td a.enlace-celda { display: block; margin: -12px -10px; padding: 12px 10px; }
 .tabla-datos tfoot td { position: sticky; bottom: 0; z-index: 1; background: var(--suave); font-weight: 700; box-shadow: inset 0 2px var(--linea-fuerte); white-space: nowrap; }
-.tabla-datos .td-titulo, .orden-celular { display: none; }
+.tabla-datos .td-titulo, .tabla-datos td.corte, .orden-celular { display: none; }
+.tabla-datos td > div:empty::after { content: "-"; color: var(--tenue); }
 /* En tabletas la tabla no cabe entera: se aprieta antes de tener que deslizarla de lado. */
 @media (min-width: 700px) and (max-width: 1150px) {
   .tabla-datos th > button, .tabla-datos th > span { padding: 0 6px; gap: 2px; }
   .tabla-datos td { padding-left: 6px; padding-right: 6px; }
-  .tabla-datos td a { margin: -12px -6px; padding: 12px 6px; }
+  .tabla-datos td a.enlace-celda { margin: -12px -6px; padding: 12px 6px; }
   .tabla-datos .sin-orden { display: none; }
 }
 .zona-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--suave); color: var(--azul); font-weight: 600; font-size: 0.84rem; white-space: nowrap; }
@@ -486,14 +490,20 @@ td.numero { font-weight: 700; }
   .tabla-datos { max-height: none; overflow: visible; border: 0; background: none; border-radius: 0; }
   .tabla-datos table, .tabla-datos tbody, .tabla-datos tfoot, .tabla-datos tr { display: block; }
   .tabla-datos thead { display: none; }
-  .tabla-datos tr { background: var(--superficie); border: 1px solid var(--linea); border-radius: 14px; padding: 8px 14px; margin-bottom: 10px; }
-  .tabla-datos td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 4px 0; text-align: right; }
-  .tabla-datos .td-titulo { display: block; flex-shrink: 0; color: var(--tenue); font-weight: 500; text-align: left; }
-  .tabla-datos td > div { min-width: 0; margin-left: auto; }
-  .tabla-datos td.numero { white-space: normal; }
-  .tabla-datos td a { margin: -12px 0; padding: 13px 0 13px 16px; }
+  /* Tarjeta compacta: la primera columna de título, las de texto se acomodan lado a lado si caben y las cifras van juntas. */
+  .tabla-datos tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 14px; padding: 8px 14px 10px; margin-bottom: 10px; }
+  .tabla-datos td { flex: 1 1 auto; min-width: 0; max-width: 100%; padding: 0; text-align: left; line-height: 1.35; }
+  .tabla-datos td:first-child { flex-basis: 100%; }
+  .tabla-datos td.numero { flex: 1 0 auto; text-align: left; }
+  /* Renglón nuevo antes de las cifras, para que queden juntas. */
+  .tabla-datos td.corte { display: block; flex-basis: 100%; height: 0; margin-top: -6px; }
+  .tabla-datos .td-titulo { display: block; color: var(--tenue); font-size: 0.76rem; font-weight: 500; }
+  /* El título de la tarjeta se entiende solo: su rótulo queda para el lector de pantalla. */
+  .tabla-datos td:first-child .td-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tabla-datos tbody td:first-child { font-weight: 700; }
+  .tabla-datos td a.enlace-celda { margin: -6px 0; padding: 14px 0; }
   .tabla-datos tfoot tr { background: var(--suave); }
-  .tabla-datos tfoot td { position: static; box-shadow: none; background: none; white-space: normal; }
+  .tabla-datos tfoot td { position: static; box-shadow: none; background: none; }
   .tabla-datos tfoot td:empty { display: none; }
 }
 

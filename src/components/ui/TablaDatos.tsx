@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { ordenarFilas, TOPE, type Valor } from "@/lib/tabla";
 
@@ -14,14 +14,27 @@ export type Columna<F> = {
 
 const PAGINA = 50;
 
-/** Tabla común: ordena al tocar el encabezado, totaliza todas las filas y en el celular cada fila es una tarjeta. */
-export default function TablaDatos<F extends { id: string }>({ nombre, columnas, filas, inicial }: {
+/**
+ * Tabla común: ordena al tocar el encabezado, totaliza todas las filas y en el celular cada fila es una tarjeta:
+ * la primera columna es su título, las de texto van debajo y las de `numero` juntas, el nombre sobre la cifra.
+ * Para que un enlace llene su celda se le pone la clase «enlace-celda».
+ */
+export default function TablaDatos<F extends { id: string }>({ nombre, columnas, filas, inicial, reinicio, vacio }: {
   nombre: string; columnas: Columna<F>[]; filas: F[];
+  /** Texto con la búsqueda y los filtros: cuando cambia, se vuelve a las primeras filas. */
+  reinicio?: string;
+  /** Lo que se muestra sin filas. La tabla sigue montada, así que no olvida el orden elegido. */
+  vacio?: ReactNode;
   /** Orden al entrar: título de la columna. Sin él se respeta el orden en que llegan. */
   inicial?: { titulo: string; descendente: boolean };
 }) {
   const [orden, setOrden] = useState(inicial);
   const [cuantas, setCuantas] = useState(PAGINA);
+  const [anterior, setAnterior] = useState(reinicio);
+  if (reinicio !== anterior) {
+    setAnterior(reinicio);
+    setCuantas(PAGINA);
+  }
   const ordenadas = useMemo(() => {
     const valor = columnas.find((c) => c.titulo === orden?.titulo)?.orden;
     return valor && orden ? ordenarFilas(filas, valor, orden.descendente) : filas;
@@ -31,7 +44,11 @@ export default function TablaDatos<F extends { id: string }>({ nombre, columnas,
   const ordenarPor = (titulo: string) => setOrden({
     titulo, descendente: titulo === inicial?.titulo ? inicial.descendente : !!columnas.find((c) => c.titulo === titulo)?.numero,
   });
+  // En la tarjeta del celular las cifras empiezan en renglón aparte.
+  const primeraCifra = columnas.findIndex((c, i) => i > 0 && c.numero);
   const clase = (c: Columna<F>) => (c.numero ? "numero" : undefined);
+
+  if (!filas.length) return vacio ?? null;
 
   return (
     <div className="pila" style={{ gap: 10 }}>
@@ -44,7 +61,8 @@ export default function TablaDatos<F extends { id: string }>({ nombre, columnas,
             {columnas.filter((c) => c.orden).map((c) => <option key={c.titulo} value={c.titulo}>{c.titulo}</option>)}
           </select>
         </label>
-        <button type="button" className="boton secundario" disabled={!orden} onClick={() => orden && setOrden({ ...orden, descendente: !orden.descendente })}>
+        <button type="button" className="boton secundario" disabled={!orden} onClick={() => orden && setOrden({ ...orden, descendente: !orden.descendente })}
+          aria-label={orden && (orden.descendente ? "Orden descendente. Cambiar a ascendente" : "Orden ascendente. Cambiar a descendente")}>
           {orden?.descendente ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
           {orden?.descendente ? "Descendente" : "Ascendente"}
         </button>
@@ -71,9 +89,12 @@ export default function TablaDatos<F extends { id: string }>({ nombre, columnas,
           <tbody>
             {ordenadas.slice(0, cuantas).map((f) => (
               <tr key={f.id}>
-                {columnas.map((c) => (
-                  // El rótulo es texto de verdad para que en el celular lo lea también el lector de pantalla.
-                  <td key={c.titulo} className={clase(c)}><span className="td-titulo">{c.titulo}</span><div>{c.celda(f)}</div></td>
+                {columnas.map((c, i) => (
+                  <Fragment key={c.titulo}>
+                    {i === primeraCifra && <td className="corte" aria-hidden="true" />}
+                    {/* El rótulo es texto de verdad para que en el celular lo lea también el lector de pantalla. */}
+                    <td className={clase(c)}><span className="td-titulo">{c.titulo}</span><div>{c.celda(f)}</div></td>
+                  </Fragment>
                 ))}
               </tr>
             ))}
@@ -83,7 +104,7 @@ export default function TablaDatos<F extends { id: string }>({ nombre, columnas,
               <tr>
                 {columnas.map((c, i) => (
                   <td key={c.titulo} className={clase(c)}>
-                    {i === 0 ? `Total: ${filas.length}` : c.total ? <><span className="td-titulo">{c.titulo}</span><div>{c.total(filas)}</div></> : null}
+                    {i === 0 ? (filas.length === 1 ? "1 registro" : `${filas.length.toLocaleString("es-CO")} registros`) : c.total ? <><span className="td-titulo">{c.titulo}</span><div>{c.total(filas)}</div></> : null}
                   </td>
                 ))}
               </tr>
@@ -113,6 +134,9 @@ export function AvisoTope({ que }: { que: string }) {
 /** Avisa cuando se hace una pausa al escribir: así la página no se vuelve a pintar (tabla, mapa) con cada letra. */
 export function Buscador({ valor, alCambiar, ayuda }: { valor: string; alCambiar: (v: string) => void; ayuda: string }) {
   const [texto, setTexto] = useState(valor);
+  // La función en una referencia: aunque la página pase una nueva en cada pintada, la espera no se reinicia.
+  const avisar = useRef(alCambiar);
+  const enviado = useRef(valor);
   // Si la página cambia la búsqueda (por ejemplo al limpiar filtros), la caja la sigue.
   const [anterior, setAnterior] = useState(valor);
   if (valor !== anterior) {
@@ -120,9 +144,15 @@ export function Buscador({ valor, alCambiar, ayuda }: { valor: string; alCambiar
     setTexto(valor);
   }
   useEffect(() => {
-    const espera = setTimeout(() => alCambiar(texto), 250);
+    avisar.current = alCambiar;
+    enviado.current = valor;
+  }, [alCambiar, valor]);
+  useEffect(() => {
+    // Al entrar no hay nada que avisar.
+    if (texto === enviado.current) return;
+    const espera = setTimeout(() => avisar.current(texto), 250);
     return () => clearTimeout(espera);
-  }, [texto, alCambiar]);
+  }, [texto]);
   return (
     <label className="buscador">
       <Search size={18} aria-hidden="true" />
