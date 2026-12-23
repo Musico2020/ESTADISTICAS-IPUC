@@ -152,28 +152,33 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
               ),
             ),
             const SizedBox(height: 6),
-            Row(children: [
-              Icon(Icons.date_range, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-              const SizedBox(width: 6),
-              DropdownButton<Periodo>(
-                value: _periodo,
-                underline: const SizedBox(),
-                selectedItemBuilder: (_) => [for (final _ in Periodo.values) Center(child: Text(textoPeriodo))],
-                items: [for (final p in Periodo.values) DropdownMenuItem(value: p, child: Text(_periodos[p]!))],
-                onChanged: (p) { if (p != null) _elegirPeriodo(p); },
-              ),
-              const Spacer(),
-              if (s.eligeZona)
-                DropdownButton<String?>(
-                  value: _zona,
-                  underline: const SizedBox(),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Todas las zonas')),
-                    for (final z in s.misZonas) DropdownMenuItem(value: z.id, child: Text(z.nombre)),
-                  ],
-                  onChanged: (z) { _zona = z; _recargarConFiltros(); },
-                ),
-            ]),
+            // Con un rango de fechas o letra grande no caben en una línea: la zona baja a la siguiente.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.date_range, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  DropdownButton<Periodo>(
+                    value: _periodo,
+                    underline: const SizedBox(),
+                    selectedItemBuilder: (_) => [for (final _ in Periodo.values) Center(child: Text(textoPeriodo))],
+                    items: [for (final p in Periodo.values) DropdownMenuItem(value: p, child: Text(_periodos[p]!))],
+                    onChanged: (p) { if (p != null) _elegirPeriodo(p); },
+                  ),
+                ]),
+                if (s.eligeZona)
+                  DropdownButton<String?>(
+                    value: _zona,
+                    underline: const SizedBox(),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Todas las zonas')),
+                      for (final z in s.misZonas) DropdownMenuItem(value: z.id, child: Text(z.nombre)),
+                    ],
+                    onChanged: (z) { _zona = z; _recargarConFiltros(); },
+                  ),
+              ]),
+            ),
           ]),
         ),
         Expanded(

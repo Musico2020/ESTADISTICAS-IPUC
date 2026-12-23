@@ -13,7 +13,7 @@ App de Android para los líderes y coordinadores. Usa la misma base de datos de 
 - **Mapa:** manzanas con vista de avance o por zona, el contorno de cada casa (culto, hogar BIS, amigo), vista satelital y avisos en tiempo real.
 - **BIS niños:** los niños de los hogares visitados con su ficha (colegio, grado, salud, escuela dominical).
 
-Los formularios van por pasos, con botones grandes para el dedo y el color de cada sección.
+Cada formulario va en una sola pantalla: lo opcional empieza plegado y los botones de guardar quedan siempre a la vista, también con el teclado abierto.
 
 Cada persona ve y registra solo dentro de su alcance. Esa regla la aplica la base de datos, no la app.
 
@@ -35,10 +35,10 @@ Android solo instala una actualización si está firmada con la misma llave que 
 
 ```
 cd movil
-flutter test test/reglas_test.dart test/registros_test.dart test/tabla_test.dart test/ingreso_test.dart
+flutter test
 ```
 
-Las pruebas de integración contra Supabase crean y borran cuentas temporales. Se ejecutan desde la raíz:
+Las pruebas de integración contra Supabase crean y borran cuentas temporales. `flutter test` las salta; se ejecutan desde la raíz:
 
 ```
 node scripts/probar-movil.mjs

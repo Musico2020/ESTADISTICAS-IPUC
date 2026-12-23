@@ -12,6 +12,7 @@ import 'package:evangelismo_ipuc/ui/campos.dart';
 import 'package:evangelismo_ipuc/ui/tema.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -108,6 +109,35 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('No hay jornadas registradas en esta zona en este período.'), findsOneWidget);
   });
+
+  for (final letra in [1.0, 1.3]) {
+    testWidgets('Registros: a 360 px caben el rango de fechas y la zona, con letra $letra', (t) async {
+      t.view.physicalSize = const Size(360, 760);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: temaIpuc(),
+        locale: const Locale('es', 'CO'),
+        supportedLocales: const [Locale('es', 'CO')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (c, h) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(letra)), child: h!),
+        home: PantallaRegistros(sesion: sesion),
+      ));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Este año'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Rango...').last);
+      await t.pumpAndSettle();
+      // Lo que devuelve el calendario al elegir dos días.
+      t.state<NavigatorState>(find.byType(Navigator)).pop(DateTimeRange(start: DateTime(2026, 11, 28), end: DateTime(2026, 12, 22)));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      for (final texto in [find.textContaining('–'), find.text('Todas las zonas')]) {
+        expect(t.getRect(texto).left, greaterThanOrEqualTo(12));
+        expect(t.getRect(texto).right, lessThanOrEqualTo(360 - 12));
+      }
+    });
+  }
 
   testWidgets('Registros: sin búsqueda ni filtro, el texto de la sección', (t) async {
     await abrir(t, PantallaRegistros(sesion: sesion));
