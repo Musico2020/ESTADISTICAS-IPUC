@@ -393,7 +393,7 @@ a:hover { text-decoration: underline; }
   display: flex; align-items: center; gap: 10px;
 }
 .exito-box {
-  background: var(--exito-fondo); border: 1px solid var(--exito-borde); color: var(--exito);
+  background: var(--exito-fondo); border: 1px solid var(--exito-borde); color: var(--exito-texto);
   padding: 12px 16px; border-radius: var(--radio-sm); font-size: 0.9rem; font-weight: 600;
   display: flex; align-items: center; gap: 10px;
 }
@@ -482,6 +482,9 @@ td.numero { font-weight: 700; }
 .zona-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--suave); color: var(--azul); font-weight: 600; font-size: 0.84rem; white-space: nowrap; }
 .zona-etiqueta:empty { display: none; }
 
+/* Al traerlo a la vista no queda bajo las barras fijas. */
+.aviso-accion { scroll-margin: calc(var(--alto-superior) + 12px) 0 calc(var(--alto-nav) + 12px); }
+
 .buscador { position: relative; flex: 1 1 260px; }
 .buscador svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--tenue); pointer-events: none; }
 .buscador input { width: 100%; min-height: 48px; padding: 0 13px 0 40px; border: 1.5px solid var(--linea-fuerte); border-radius: 12px; background: var(--superficie); color: var(--texto); font: inherit; }
@@ -505,7 +508,7 @@ td.numero { font-weight: 700; }
   /* El título de la tarjeta se entiende solo: su rótulo queda para el lector de pantalla. */
   .tabla-datos td:first-child .td-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .tabla-datos tbody td:first-child { font-weight: 700; }
-  .tabla-datos td a.enlace-celda { margin: -6px 0; padding: 14px 0; }
+  .tabla-datos td a.enlace-celda { position: relative; margin: -6px 0; padding: 14px 0; }
   /* Fuera del título, el texto del enlace queda a la altura de los demás datos. */
   .tabla-datos td:not(:first-child) a.enlace-celda { margin: -14px 0; }
   .tabla-datos tfoot tr { background: var(--suave); }

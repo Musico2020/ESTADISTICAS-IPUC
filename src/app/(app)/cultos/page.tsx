@@ -7,7 +7,7 @@ import { Home, PlusCircle, Radio, AlertTriangle } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import SelectorPeriodo, { type Periodo } from "@/components/SelectorPeriodo";
 import { Vacio } from "@/components/ui/Datos";
-import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
+import TablaDatos, { AvisoTope, Buscador, columnaZona, type Columna } from "@/components/ui/TablaDatos";
 import type { Punto } from "@/components/MapaPuntos";
 import { DIAS, formatoPesos } from "@/lib/culto/validar";
 import { periodoDeAnio } from "@/lib/mapa/periodo";
@@ -72,7 +72,7 @@ export default function PaginaCultos() {
     return [
       { titulo: "Fecha", celda: (c) => <Link className="enlace-celda" href={`/cultos/${c.id}`}>{DIAS[c.dia_semana]} <span style={{ whiteSpace: "nowrap" }}>{c.fecha}</span></Link>, orden: (c) => c.fecha },
       { titulo: "Casa", celda: (c) => <>{c.direccion}{c.dueno_casa && <small>{c.dueno_casa}</small>}</>, orden: (c) => c.direccion },
-      { titulo: "Zona", celda: (c) => <span className="zona-etiqueta">{nombreZona(c.zona_id)}</span>, orden: (c) => nombreZona(c.zona_id) },
+      columnaZona<Culto>((c) => nombreZona(c.zona_id)),
       numero("Hermanos", (c) => c.hermanos), numero("Amigos", (c) => c.amigos), numero("Niños", (c) => c.ninos), numero("Total", personas),
       { titulo: "Ofrenda", numero: true, celda: (c) => formatoPesos(c.ofrenda), orden: (c) => c.ofrenda, total: (f) => formatoPesos(suma((c) => c.ofrenda)(f)) },
     ];

@@ -1,12 +1,12 @@
 "use client";
 import type { Polygon } from "geojson";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HeartHandshake, PlusCircle, Radio, AlertTriangle, HeartPulse, HandHeart, Sparkles, Users } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import type { Punto } from "@/components/MapaPuntos";
 import { Avatar, Etiquetas, Indicador, Vacio } from "@/components/ui/Datos";
-import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
+import TablaDatos, { AvisoTope, Buscador, columnaZona, type Columna } from "@/components/ui/TablaDatos";
 import { COLOR_CAPA } from "@/lib/mapa/capas";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
@@ -38,20 +38,23 @@ export default function ListaPersonas() {
     });
   }, []);
 
+  // Solo se aplica la última respuesta: una carga anterior puede llegar después.
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const mio = ++turno.current;
     let c = crearClienteNavegador().from("personas")
       .select("id,zona_id,nombre,edad,lat,lon,casa,telefono,enfermo,pide_oracion,entrego_vida,estado_seguimiento")
       .eq("tipo", "amigo").order("creado_en", { ascending: false }).limit(TOPE);
     if (zona) c = c.eq("zona_id", zona);
     if (filtro) c = c.eq(filtro, true);
     const { data, error: fallo } = await c;
+    if (mio !== turno.current) return;
     setError(!!fallo);
     setFilas((data ?? []) as Fila[]);
     setCargado(true);
   }, [zona, filtro]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga al entrar y al cambiar los filtros
     void cargar();
   }, [cargar]);
 
@@ -61,7 +64,7 @@ export default function ListaPersonas() {
   const columnas = useMemo<Columna<Fila>[]>(() => [
     { titulo: "Nombre", celda: (f) => <Link href={`/amigos/${f.id}`} className="quien"><Avatar nombre={f.nombre} /><span><b>{f.nombre}</b><small>{f.telefono ?? "Sin teléfono"}</small></span></Link>, orden: (f) => f.nombre },
     { titulo: "Edad", numero: true, celda: (f) => f.edad, orden: (f) => f.edad },
-    { titulo: "Zona", celda: (f) => <span className="zona-etiqueta">{nombreZona(f.zona_id)}</span>, orden: (f) => nombreZona(f.zona_id) },
+    columnaZona<Fila>((f) => nombreZona(f.zona_id)),
     { titulo: "Situación", celda: (f) => <Etiquetas fila={f} /> },
     { titulo: "Seguimiento", celda: (f) => <span className="badge badge-tenue">{ETIQUETA_ESTADO[f.estado_seguimiento]}</span>, orden: (f) => ETIQUETA_ESTADO[f.estado_seguimiento] },
   ], [nombreZona]);

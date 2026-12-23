@@ -1,12 +1,12 @@
 "use client";
 import type { Polygon } from "geojson";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Users, PlusCircle, Radio, AlertTriangle, HeartPulse, HandHeart, Home, Baby } from "lucide-react";
 import MapaPuntosDinamico from "@/components/MapaPuntosDinamico";
 import type { Punto } from "@/components/MapaPuntos";
 import { Avatar, Indicador, Vacio } from "@/components/ui/Datos";
-import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
+import TablaDatos, { AvisoTope, Buscador, columnaZona, type Columna } from "@/components/ui/TablaDatos";
 import { COLOR_CAPA } from "@/lib/mapa/capas";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
@@ -38,19 +38,22 @@ export default function ListaHogares() {
     });
   }, []);
 
+  // Solo se aplica la última respuesta: una carga anterior puede llegar después.
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const mio = ++turno.current;
     let c = crearClienteNavegador().from("hogares")
       .select("id,zona_id,familia,direccion,lat,lon,casa,calamidad,pide_oracion,estado_seguimiento,creado_en,personas(edad,enfermo,pide_oracion)")
       .order("creado_en", { ascending: false }).limit(TOPE);
     if (zona) c = c.eq("zona_id", zona);
     const { data, error: fallo } = await c;
+    if (mio !== turno.current) return;
     setError(!!fallo);
     setFilas((data ?? []) as Fila[]);
     setCargado(true);
   }, [zona]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga al entrar y al cambiar los filtros
     void cargar();
   }, [cargar]);
 
@@ -60,7 +63,7 @@ export default function ListaHogares() {
   const visibles = useMemo(() => filtrarFilas(filas, busqueda, (f) => `${f.familia} ${f.direccion}`), [filas, busqueda]);
   const columnas = useMemo<Columna<Fila>[]>(() => [
     { titulo: "Familia", celda: (f) => <Link href={`/bis/${f.id}`} className="quien"><Avatar nombre={f.familia} /><span><b>{f.familia}</b><small>{f.direccion}</small></span></Link>, orden: (f) => f.familia },
-    { titulo: "Zona", celda: (f) => <span className="zona-etiqueta">{nombreZona(f.zona_id)}</span>, orden: (f) => nombreZona(f.zona_id) },
+    columnaZona<Fila>((f) => nombreZona(f.zona_id)),
     { titulo: "Integrantes", numero: true, celda: (f) => f.personas.length, orden: (f) => f.personas.length, total: (l) => l.reduce((a, f) => a + f.personas.length, 0) },
     { titulo: "Necesidad", celda: (f) => f.calamidad, orden: (f) => f.calamidad },
     { titulo: "Seguimiento", celda: (f) => <span className="badge badge-tenue">{ETIQUETA_ESTADO[f.estado_seguimiento]}</span>, orden: (f) => ETIQUETA_ESTADO[f.estado_seguimiento] },

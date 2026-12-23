@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, HeartPulse } from "lucide-react";
 import { Vacio } from "@/components/ui/Datos";
-import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
+import TablaDatos, { AvisoAccion, AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { filtrarFilas, TOPE } from "@/lib/tabla";
 import { ETIQUETA_CASO, type TipoCaso, type Zona } from "@/lib/tipos";
@@ -29,8 +29,12 @@ export default function PaginaCasos() {
   const [cambiando, setCambiando] = useState<string[]>([]);
   const enCurso = useRef(new Set<string>());
   const [error, setError] = useState("");
+  const [errorAccion, setErrorAccion] = useState("");
 
+  // Solo se aplica la última respuesta: una carga anterior puede llegar después.
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const mio = ++turno.current;
     let c = crearClienteNavegador()
       .from("casos_especiales")
       .select("id,reporte_id,tipo,descripcion,estado,zonas(nombre),reportes(fecha_jornada)")
@@ -44,6 +48,7 @@ export default function PaginaCasos() {
     if (estado) c = c.eq("estado", estado);
 
     const { data, error: fallo } = await c;
+    if (mio !== turno.current) return;
     setCargado(true);
     setError(fallo ? "No se pudieron cargar los casos." : "");
     setCasos((data ?? []) as unknown as Caso[]);
@@ -58,9 +63,12 @@ export default function PaginaCasos() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga al entrar y al cambiar los filtros
     void cargar();
   }, [cargar]);
+
+  // La acción recarga con los filtros de ese momento, no con los que había al tocar el botón.
+  const cargarActual = useRef(cargar);
+  useEffect(() => { cargarActual.current = cargar; }, [cargar]);
 
   // El botón queda deshabilitado hasta que la lista se vuelve a cargar; la referencia frena además dos toques seguidos.
   const cambiar = useCallback(async (c: Caso) => {
@@ -68,18 +76,24 @@ export default function PaginaCasos() {
     enCurso.current.add(c.id);
     setCambiando((l) => [...l, c.id]);
     const atendido = c.estado === "pendiente";
-    const { error: fallo } = await crearClienteNavegador()
+    setErrorAccion("");
+    const { data, error: fallo } = await crearClienteNavegador()
       .from("casos_especiales")
       .update({
         estado: atendido ? "atendido" : "pendiente",
         atendido_en: atendido ? new Date().toISOString() : null,
       })
-      .eq("id", c.id);
-    if (fallo) setError("No se pudo actualizar el estado del caso.");
-    else await cargar();
+      .eq("id", c.id)
+      .select("id");
+    if (fallo) setErrorAccion("No se pudo actualizar el estado del caso.");
+    else {
+      // Sin error y sin filas: las políticas de la base no dejaron cambiarlo.
+      if (!data?.length) setErrorAccion("No tiene permiso para cambiar este caso.");
+      await cargarActual.current();
+    }
     enCurso.current.delete(c.id);
     setCambiando((l) => l.filter((x) => x !== c.id));
-  }, [cargar]);
+  }, []);
 
   const visibles = useMemo(() => filtrarFilas(casos, busqueda, (c) => `${c.descripcion} ${ETIQUETA_CASO[c.tipo]} ${c.zonas?.nombre ?? ""}`), [casos, busqueda]);
   const columnas = useMemo<Columna<Caso>[]>(() => [
@@ -125,6 +139,7 @@ export default function PaginaCasos() {
 
       {error && <p className="aviso aviso-peligro" role="alert"><AlertTriangle size={18} /><span>{error}</span></p>}
       {casos.length >= TOPE && <AvisoTope que="casos" />}
+      <AvisoAccion texto={errorAccion} />
 
       <TablaDatos nombre="Casos especiales" columnas={columnas} filas={visibles} inicial={{ titulo: "Jornada", descendente: true }}
         reinicio={[busqueda, zona, tipo, estado].join("|")}

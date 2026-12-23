@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Baby, Radio, AlertTriangle, School, HeartPulse, Church, Home } from "lucide-react";
 import { Avatar, Etiquetas, Indicador, Vacio } from "@/components/ui/Datos";
 import TablaDatos, { AvisoTope, Buscador, type Columna } from "@/components/ui/TablaDatos";
@@ -32,20 +32,23 @@ export default function NinosBis() {
     void crearClienteNavegador().from("zonas").select("*").order("numero").then(({ data }) => setZonas((data ?? []) as Zona[]));
   }, []);
 
+  // Solo se aplica la última respuesta: una carga anterior puede llegar después.
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const mio = ++turno.current;
     let c = crearClienteNavegador().from("personas")
       .select("id,zona_id,nombre,edad,parentesco,colegio,grado,salud,talla,escuela_dominical,enfermo,pide_oracion,entrego_vida,estado_seguimiento,hogares(id,familia,direccion,calamidad)")
       .eq("tipo", "integrante").lt("edad", 18).order("creado_en", { ascending: false }).limit(TOPE);
     if (zona) c = c.eq("zona_id", zona);
     if (rango) { const [a, b] = rango.split("-").map(Number); c = c.gte("edad", a).lte("edad", b); }
     const { data, error: fallo } = await c;
+    if (mio !== turno.current) return;
     setError(!!fallo);
     setNinos((data ?? []) as unknown as Nino[]);
     setCargado(true);
   }, [zona, rango]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga al entrar y al cambiar los filtros
     void cargar();
   }, [cargar]);
   const enVivo = useTiempoReal("personas", cargar);

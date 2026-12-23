@@ -109,7 +109,8 @@ export default function PaginaImportar() {
         if (fallo) throw fallo;
         nuevos += data as number;
       }
-      setResultado(`¡Proceso completado! Se importaron ${nuevos} reportes nuevos (${validas.length - nuevos} ya estaban registrados en el sistema).`);
+      const repetidos = validas.length - nuevos;
+      setResultado(`¡Proceso completado! ${nuevos === 1 ? "Se importó 1 reporte nuevo" : `Se importaron ${nuevos} reportes nuevos`} (${repetidos === 1 ? "1 ya estaba registrado" : `${repetidos} ya estaban registrados`} en el sistema).`);
     } catch {
       setError(`La importación se interrumpió tras ${nuevos} reportes procesados. Puede volver a subir el archivo con seguridad (los reportes ya ingresados no se duplicarán).`);
     }

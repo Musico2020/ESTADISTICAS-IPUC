@@ -153,7 +153,7 @@ export default function PaginaCuenta() {
             style={{
               background: esExito ? "var(--exito-fondo)" : "var(--aviso-fondo)",
               borderColor: esExito ? "var(--exito-borde)" : "var(--aviso-borde)",
-              color: esExito ? "var(--exito)" : "var(--aviso-texto)",
+              color: esExito ? "var(--exito-texto)" : "var(--aviso-texto)",
               maxWidth: 420,
             }}
             role="status"

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { usePerfil } from "@/components/ContextoPerfil";
 import { Avatar, Vacio } from "@/components/ui/Datos";
-import TablaDatos, { Buscador, type Columna } from "@/components/ui/TablaDatos";
+import TablaDatos, { AvisoAccion, Buscador, columnaZona, type Columna } from "@/components/ui/TablaDatos";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import type { Manzana, Perfil, Rol, Sector, Zona } from "@/lib/tipos";
 import { ETIQUETA_ROL } from "@/lib/roles";
@@ -40,6 +40,7 @@ export default function PaginaAdministracion() {
   const [busquedaUsuario, setBusquedaUsuario] = useState("");
   const [cambiando, setCambiando] = useState<string[]>([]);
   const enCurso = useRef(new Set<string>());
+  const [errorUsuario, setErrorUsuario] = useState("");
 
   const cargar = useCallback(async () => {
     const db = crearClienteNavegador();
@@ -87,8 +88,11 @@ export default function PaginaAdministracion() {
     if (enCurso.current.has(p.id)) return;
     enCurso.current.add(p.id);
     setCambiando((l) => [...l, p.id]);
-    const { error } = await crearClienteNavegador().from("perfiles").update({ activo: !p.activo }).eq("id", p.id);
-    if (error) setMensaje("No se pudo actualizar el estado del usuario.");
+    setErrorUsuario("");
+    const { data, error } = await crearClienteNavegador().from("perfiles").update({ activo: !p.activo }).eq("id", p.id).select("id");
+    // Sin error y sin filas: las políticas de la base no dejaron cambiarlo.
+    if (error) setErrorUsuario("No se pudo actualizar el estado del usuario.");
+    else if (!data?.length) setErrorUsuario("No tiene permiso para cambiar este usuario.");
     await cargar();
     enCurso.current.delete(p.id);
     setCambiando((l) => l.filter((x) => x !== p.id));
@@ -114,12 +118,15 @@ export default function PaginaAdministracion() {
     setManzanas((l) => l.map((x) => (x.id === m.id ? { ...x, activa: !x.activa } : x)));
   }
 
-  const nombreZona = (id: string | null) => zonas.find((z) => z.id === id)?.nombre ?? "Todas las zonas";
-  const alcance = (p: Perfil) => (p.sector_id ? `Sector ${sectores.find((s) => s.id === p.sector_id)?.numero ?? ""}` : nombreZona(p.zona_id));
+  // Vacío mientras no se sepa el nombre: así no dice «Todas las zonas» de quien tiene una sola.
+  const alcance = (p: Perfil) => {
+    if (p.sector_id) { const s = sectores.find((x) => x.id === p.sector_id); return s ? `Sector ${s.numero}` : ""; }
+    return p.zona_id ? zonas.find((z) => z.id === p.zona_id)?.nombre ?? "" : "Todas las zonas";
+  };
   const columnasUsuarios: Columna<Perfil>[] = [
     { titulo: "Usuario", celda: (p) => <span className="quien"><Avatar nombre={p.nombre_completo} /><span><b>{p.nombre_completo}</b>{p.id === perfil.id && <small>Su cuenta actual</small>}</span></span>, orden: (p) => p.nombre_completo },
     { titulo: "Rol", celda: (p) => ETIQUETA_ROL[p.rol], orden: (p) => ETIQUETA_ROL[p.rol] },
-    { titulo: "Zona", celda: (p) => <span className="zona-etiqueta">{alcance(p)}</span>, orden: alcance },
+    columnaZona<Perfil>(alcance),
     { titulo: "Estado", celda: (p) => <span className={`badge ${p.activo ? "badge-exito" : "badge-aviso"}`}>{p.activo ? "Activo" : "Inactivo"}</span>, orden: (p) => (p.activo ? 0 : 1) },
     { titulo: "Acción", celda: (p) => (p.id === perfil.id ? null : <button type="button" className={`boton ${p.activo ? "peligro" : "secundario"}`} disabled={cambiando.includes(p.id)} onClick={() => void alternarActivo(p)}>{p.activo ? "Desactivar" : "Activar"}</button>) },
   ];
@@ -149,7 +156,7 @@ export default function PaginaAdministracion() {
           style={{
             background: mensaje.includes("exitosamente") ? "var(--exito-fondo)" : "var(--aviso-fondo)",
             borderColor: mensaje.includes("exitosamente") ? "var(--exito-borde)" : "var(--aviso-borde)",
-            color: mensaje.includes("exitosamente") ? "var(--exito)" : "var(--aviso-texto)",
+            color: mensaje.includes("exitosamente") ? "var(--exito-texto)" : "var(--aviso-texto)",
           }}
           role="status"
         >
@@ -263,6 +270,7 @@ export default function PaginaAdministracion() {
         <div className="filtros">
           <Buscador valor={busquedaUsuario} alCambiar={setBusquedaUsuario} ayuda="Buscar por nombre" />
         </div>
+        <AvisoAccion texto={errorUsuario} />
         <TablaDatos nombre="Usuarios" columnas={columnasUsuarios} filas={filtrarFilas(perfiles, busquedaUsuario, (p) => p.nombre_completo)}
           inicial={{ titulo: "Usuario", descendente: false }} reinicio={busquedaUsuario}
           vacio={perfiles.length > 0 && <Vacio icono={<Users size={26} />} titulo="Ningún usuario coincide con la búsqueda" texto="Pruebe con menos palabras." />} />

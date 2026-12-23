@@ -14,6 +14,22 @@ export type Columna<F> = {
 
 const PAGINA = 50;
 
+/** Columna «Zona»: sin nombre (zonas sin cargar o desconocida) no pinta la etiqueta vacía y ordena al final. */
+export const columnaZona = <F,>(nombre: (f: F) => string): Columna<F> => ({
+  titulo: "Zona",
+  celda: (f) => { const n = nombre(f); return n ? <span className="zona-etiqueta">{n}</span> : null; },
+  orden: (f) => nombre(f) || null,
+});
+
+/** Fallo de una acción de la tabla: va justo encima de ella y, si quedó fuera de la vista, se trae. */
+export function AvisoAccion({ texto }: { texto: string }) {
+  const aviso = useRef<HTMLParagraphElement>(null);
+  // El elemento solo existe con texto: el efecto corre cuando aparece.
+  useEffect(() => { aviso.current?.scrollIntoView({ block: "nearest" }); }, [texto]);
+  if (!texto) return null;
+  return <p ref={aviso} className="aviso aviso-peligro aviso-accion" role="alert"><AlertTriangle size={18} /><span>{texto}</span></p>;
+}
+
 /**
  * Tabla común: ordena al tocar el encabezado, totaliza todas las filas y en el celular cada fila es una tarjeta:
  * la primera columna es su título, las de texto van debajo y las de `numero` juntas, el nombre sobre la cifra.
