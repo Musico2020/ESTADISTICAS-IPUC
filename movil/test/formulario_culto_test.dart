@@ -22,6 +22,7 @@ class _Repo extends Repositorio {
   int busquedas = 0;
   /// Con valor, el guardado queda en espera hasta completarlo.
   Completer<void>? guardando;
+  int enviados = 0;
   Object? falla;
   Map<String, dynamic>? culto;
   List<Map<String, dynamic>>? asistentes;
@@ -39,6 +40,7 @@ class _Repo extends Repositorio {
   }
   @override
   Future<String> guardarCulto(Map<String, dynamic> c, List<Map<String, dynamic>> a) async {
+    enviados++;
     if (falla != null) throw falla!;
     culto = c;
     asistentes = a;
@@ -272,12 +274,17 @@ void main() {
     ]);
   });
 
-  testWidgets('un contador vacío muestra raya, no un cero', (t) async {
+  testWidgets('un contador vacío muestra raya, no un cero; restar lo pone en cero', (t) async {
     final c = TextEditingController();
     await t.pumpWidget(MaterialApp(theme: temaIpuc(), home: Scaffold(body: Contador('Niños', c))));
     expect(t.widget<TextField>(find.byType(TextField)).decoration!.hintText, '—');
     await t.tap(find.bySemanticsLabel('Restar uno a Niños'));
-    expect(c.text, '');
+    expect(c.text, '0');
+    await t.pump();
+    await t.tap(find.bySemanticsLabel('Restar uno a Niños'));
+    expect(c.text, '0');
+    c.clear();
+    await t.pump();
     await t.tap(find.bySemanticsLabel('Sumar uno a Niños'));
     expect(c.text, '1');
   });
@@ -633,6 +640,42 @@ void main() {
     expect(find.text(pregunta), findsNothing);
   });
 
+
+  for (final (nombre, segundo) in [('dos toques en «Guardar culto»', 'Guardar culto'), ('un toque en cada botón de guardar', 'Guardar y registrar otro')]) {
+    testWidgets('$nombre antes del siguiente cuadro guardan una sola vez', (t) async {
+      repo.guardando = Completer();
+      await abrir(t);
+      await tocar(t, 'Calle 18B # 19-30');
+      await t.tap(find.text('Guardar culto'));
+      await t.tap(find.text(segundo));
+      expect(repo.enviados, 1);
+      repo.guardando!.complete();
+      await t.pumpAndSettle();
+      expect(repo.enviados, 1);
+      expect(resultado, true);
+    });
+  }
+
+  const noSePudo = 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.';
+
+  testWidgets('sin respuesta al corregir, el aviso de siempre: repetir una corrección no duplica nada', (t) async {
+    repo.falla = const SinRespuesta();
+    await abrir(t, registro: {..._registro, 'culto_asistentes': const []});
+    await tocar(t, 'Guardar corrección');
+    await t.pumpAndSettle();
+    expect(find.text(noSePudo), findsOneWidget);
+    expect(find.text('Entendido'), findsNothing);
+  });
+
+  testWidgets('lo que seguro no se guardó lleva el aviso de siempre, también al crear', (t) async {
+    repo.falla = Exception('sin red');
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(find.text(noSePudo), findsOneWidget);
+    expect(find.text('Entendido'), findsNothing);
+  });
 
   testWidgets('sin permiso, solo habla de corregir al corregir', (t) async {
     repo.falla = const SinPermiso();

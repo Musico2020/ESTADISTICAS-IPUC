@@ -98,6 +98,23 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('un aviso nuevo reemplaza a los que esperan: la falla se dice enseguida', (t) async {
+    late BuildContext contexto;
+    await montar(t, Scaffold(body: Builder(builder: (c) { contexto = c; return const SizedBox(); })));
+    avisar(contexto, 'Culto guardado.');
+    // Los del mapa en tiempo real hacen la misma fila.
+    for (var n = 1; n <= 3; n++) {
+      ScaffoldMessenger.of(contexto).showSnackBar(SnackBar(content: Text('Nuevo culto en Zona $n')));
+    }
+    await t.pumpAndSettle();
+    avisar(contexto, 'No se pudo guardar.', error: true);
+    await t.pumpAndSettle();
+    expect(find.text('No se pudo guardar.'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('el texto de los avisos se lee (4,5:1) en los dos temas', (t) async {
     double contraste(Color a, Color b) {
       final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;

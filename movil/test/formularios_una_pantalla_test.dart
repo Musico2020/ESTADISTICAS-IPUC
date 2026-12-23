@@ -26,8 +26,13 @@ class _Repo extends Repositorio {
   List<Map<String, String>>? casos;
   String? id;
   int guardados = 0;
+  int enviados = 0;
+  /// Con valor, el guardado queda en espera hasta completarlo.
+  Completer<void>? guardando;
 
   Future<void> _guardar() async {
+    enviados++;
+    await guardando?.future;
     if (falla != null) throw falla!;
     guardados++;
   }
@@ -214,6 +219,37 @@ void main() {
     await tocar(t, 'Cambiar');
     t.widget<SelectorZona>(find.byType(SelectorZona)).alCambiar('z2');
     await t.pumpAndSettle();
+  }
+
+  /// Guarda [corregir] y uno nuevo, ya lleno, sin que llegue respuesta: solo el nuevo pide mirar en Registros.
+  Future<void> sinRespuesta(WidgetTester t, String boton, Widget Function(Sesion) corregir) async {
+    repo.falla = const SinRespuesta();
+    await tocar(t, boton);
+    expect(find.text('No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await tocar(t, 'Entendido');
+    expect(find.text('Entendido'), findsNothing);
+    // Lo escrito sigue ahí: al salir pregunta.
+    await cerrar(t);
+    await tocar(t, 'Salir');
+    await abrir(t, corregir);
+    await tocar(t, 'Guardar corrección');
+    expect(find.text('No se pudo guardar. Revise el internet; lo escrito no se ha perdido.'), findsOneWidget);
+    expect(find.text('Entendido'), findsNothing);
+  }
+
+  /// Dos toques antes del siguiente cuadro.
+  Future<void> dosToques(WidgetTester t, String boton) async {
+    repo.guardando = Completer();
+    await t.ensureVisible(find.text(boton));
+    await t.pumpAndSettle();
+    await t.tap(find.text(boton));
+    await t.tap(find.text(boton));
+    expect(repo.enviados, 1);
+    repo.guardando!.complete();
+    await t.pumpAndSettle();
+    expect(repo.guardados, 1);
+    expect(resultado, true);
   }
 
   group('hogar', () {
@@ -507,6 +543,18 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
+      await abrir(t, hogar);
+      await minimo(t);
+      await sinRespuesta(t, 'Guardar hogar', (s) => hogar(s, _hogar()));
+    });
+
+    testWidgets('dos toques antes del siguiente cuadro guardan una sola vez', (t) async {
+      await abrir(t, hogar);
+      await minimo(t);
+      await dosToques(t, 'Guardar hogar');
+    });
+
     testWidgets('sin permiso, solo habla de corregir al corregir', (t) async {
       repo.falla = const SinPermiso();
       await abrir(t, hogar);
@@ -656,6 +704,18 @@ void main() {
       expect(find.text('Buscando ubicación...'), findsNothing);
     });
 
+    testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
+      await abrir(t, amigo);
+      await escribir(t, 'Nombre completo', 'Luis Gil');
+      await sinRespuesta(t, 'Guardar amigo', (s) => amigo(s, _persona()));
+    });
+
+    testWidgets('dos toques antes del siguiente cuadro guardan una sola vez', (t) async {
+      await abrir(t, amigo);
+      await escribir(t, 'Nombre completo', 'Luis Gil');
+      await dosToques(t, 'Guardar amigo');
+    });
+
     testWidgets('sin permiso al crear no habla de corregir', (t) async {
       repo.falla = const SinPermiso();
       await abrir(t, amigo);
@@ -672,8 +732,15 @@ void main() {
       'ninos_alcanzados': null, 'receptividad': 3, 'dificultad': 'ninguna', 'dificultad_otra': null, 'sugerencias': null,
     };
 
-    Future<void> minimo(WidgetTester t) async {
+    const contadores = ['Hogares visitados', 'Personas contactadas', 'Aceptaron otra visita'];
+
+    Future<void> minimo(WidgetTester t, {bool contar0 = true}) async {
       await tocarMapa(t, _enM1);
+      if (contar0) {
+        for (final etiqueta in contadores) {
+          await contar(t, etiqueta, '0');
+        }
+      }
       await escribir(t, 'Resultado espiritual', 'Bien');
       await tocar(t, find.widgetWithText(OutlinedButton, '3'));
       await elegir(t, 'Dificultades', 'ninguna');
@@ -733,7 +800,36 @@ void main() {
       expect(repo.fila, {...jornadaMinima, 'fecha_jornada': hoyIso()});
       expect(repo.elegidas, ['m1']);
       expect(repo.casos, isEmpty);
+      expect(find.text('Jornada guardada. Las manzanas ya están en verde.'), findsOneWidget);
       expect(resultado, true);
+    });
+
+    testWidgets('un contador olvidado no se guarda como 0, y un cero de verdad es un solo toque', (t) async {
+      await abrir(t, jornada);
+      await minimo(t, contar0: false);
+      await contar(t, 'Hogares visitados', '4');
+      await tocar(t, find.bySemanticsLabel('Restar uno a Personas contactadas'));
+      await tocar(t, 'Guardar jornada');
+      expect(repo.guardados, 0);
+      expect(find.text('Escriba un número entero, sin decimales').hitTestable(), findsOneWidget);
+      await tocar(t, find.bySemanticsLabel('Restar uno a Aceptaron otra visita'));
+      await tocar(t, 'Guardar y registrar otro');
+      expect(repo.fila, {...jornadaMinima, 'fecha_jornada': hoyIso(), 'hogares_visitados': 4});
+      for (final etiqueta in contadores) {
+        expect(t.widget<Contador>(find.byWidgetPredicate((w) => w is Contador && w.etiqueta == etiqueta)).control.text, isEmpty, reason: etiqueta);
+      }
+    });
+
+    testWidgets('sin respuesta al crear pide mirar en Registros; al corregir, el aviso de siempre', (t) async {
+      await abrir(t, jornada);
+      await minimo(t);
+      await sinRespuesta(t, 'Guardar jornada', (s) => jornada(s, _reporte()));
+    });
+
+    testWidgets('dos toques antes del siguiente cuadro guardan una sola vez', (t) async {
+      await abrir(t, jornada);
+      await minimo(t);
+      await dosToques(t, 'Guardar jornada');
     });
 
     testWidgets('en la cuenta compartida responsable y coordinador empiezan vacíos, también al registrar otra', (t) async {

@@ -36,11 +36,10 @@ class _FormularioReporteState extends State<FormularioReporte> {
 
   bool get _corrigiendo => widget.registro != null;
 
-  /// Cómo empieza cada campo en una jornada nueva. «ninos» empieza vacío: marcar el evangelismo sin contar no guarda un 0.
+  /// Cómo empieza cada campo en una jornada nueva. Los contadores empiezan vacíos: uno olvidado no se guarda como 0.
   String _inicial(String k) => switch (k) {
         // La cuenta compartida no es de una persona: como en la web, escribe quién fue.
         'responsable' || 'coordinador' => widget.sesion.perfil.rol == Rol.usuario ? '' : widget.sesion.perfil.nombre,
-        'hogares' || 'personas' || 'aceptan' => '0',
         _ => '',
       };
 
@@ -127,6 +126,7 @@ class _FormularioReporteState extends State<FormularioReporte> {
   }
 
   Future<void> _guardar({bool otro = false}) async {
+    if (_enviando) return;
     if (!_validar()) return;
     String? o(String k) => _t(k).isEmpty ? null : _t(k);
     setState(() => _enviando = true);
@@ -147,13 +147,13 @@ class _FormularioReporteState extends State<FormularioReporte> {
         avisar(context, 'Jornada guardada. Ya puede registrar la siguiente.');
         _limpiar();
       } else {
-        avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Reporte guardado. Las manzanas ya están en verde.');
+        avisar(context, _corrigiendo ? 'Corrección guardada.' : 'Jornada guardada. Las manzanas ya están en verde.');
         Navigator.of(context).pop(true);
       }
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar esta jornada.', error: true);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
+    } catch (e) {
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo);
     }
     if (mounted) setState(() => _enviando = false);
   }

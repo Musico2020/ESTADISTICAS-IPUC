@@ -129,6 +129,7 @@ class _FormularioPersonaState extends State<FormularioPersona> {
   }
 
   Future<void> _guardar({bool otro = false}) async {
+    if (_enviando) return;
     if (!_validar()) return;
     String? o(String k) => _t(k).isEmpty ? null : _t(k);
     setState(() => _enviando = true);
@@ -155,8 +156,8 @@ class _FormularioPersonaState extends State<FormularioPersona> {
       }
     } on SinPermiso {
       if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar esta ficha.', error: true);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
+    } catch (e) {
+      if (mounted) avisarFalla(context, e, nuevo: !_corrigiendo);
     }
     if (mounted) setState(() => _enviando = false);
   }

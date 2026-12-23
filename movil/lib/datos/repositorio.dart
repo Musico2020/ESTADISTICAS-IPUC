@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,11 @@ import 'reglas.dart';
 /// La base de datos no dejó guardar: el registro no está a su alcance o no lo puede corregir.
 class SinPermiso implements Exception {
   const SinPermiso();
+}
+
+/// No llegó la respuesta de un guardado: el registro pudo quedar guardado o no.
+class SinRespuesta implements Exception {
+  const SinRespuesta();
 }
 
 /// Todo el acceso a Supabase. Las reglas de acceso (RLS) las aplica la base de datos:
@@ -105,20 +111,34 @@ class Repositorio {
     }
   }
 
-  /// Convierte el rechazo de permisos de la base de datos (código 42501) en [SinPermiso].
-  Future<T> _conPermiso<T>(Future<T> Function() guardar) async {
+  /// Guarda sin esperar más de 45 segundos. Convierte el rechazo de permisos de la base de datos (código 42501)
+  /// en [SinPermiso] y la falta de respuesta en [SinRespuesta]; lo que seguro no se guardó sale con su error.
+  /// [guardar] recibe la señal que corta el pedido al dejar de esperar: sin ella, uno demorado podría guardarse
+  /// después de que la persona mirara en Registros y lo repitiera.
+  Future<T> _conPermiso<T>(Future<T> Function(Future<void> corte) guardar) async {
+    final corte = Completer<void>();
     try {
-      return await guardar();
+      return await guardar(corte.future).timeout(const Duration(seconds: 45));
+    } on SinPermiso {
+      rethrow;
     } on PostgrestException catch (e) {
       if (e.code == '42501') throw const SinPermiso();
+      // Un código de tres cifras es de un intermediario (502, 504...), no de la base de datos: el registro pudo llegar.
+      if (RegExp(r'^[25]\d\d$').hasMatch(e.code ?? '')) throw const SinRespuesta();
       rethrow;
+    } catch (e) {
+      // Sin red o sin poder renovar la sesión, el pedido no salió del celular.
+      if (e is AuthException || '$e'.contains('Failed host lookup')) rethrow;
+      throw const SinRespuesta();
+    } finally {
+      corte.complete();
     }
   }
 
   /// Guarda el culto con la lista completa de asistentes en una sola transacción; la base de datos calcula
   /// los totales. Con 'id' en [culto], lo corrige.
   Future<String> guardarCulto(Map<String, dynamic> culto, List<Map<String, dynamic>> asistentes) =>
-      _conPermiso(() async => await db.rpc('guardar_culto', params: {'p_culto': culto, 'p_asistentes': asistentes}) as String);
+      _conPermiso((corte) async => await db.rpc('guardar_culto', params: {'p_culto': culto, 'p_asistentes': asistentes}).abortSignal(corte) as String);
 
   /// Nombres ya usados en la zona, para sugerirlos: fichas de amigos (con su teléfono) y asistentes de cultos anteriores.
   Future<({List<Sugerencia> hermanos, List<Sugerencia> amigos})> nombresConocidos(String zona) async {
@@ -140,7 +160,7 @@ class Repositorio {
       .from('cultos').select('direccion,dueno_casa,lat,lon').eq('zona_id', zona).order('fecha', ascending: false).limit(200));
 
   Future<String> guardarPersona(Map<String, dynamic> fila) =>
-      _conPermiso(() async => (await db.from('personas').insert(fila).select('id').single())['id'] as String);
+      _conPermiso((corte) async => (await db.from('personas').insert(fila).select('id').single().abortSignal(corte))['id'] as String);
 
   /// BIS niños: los menores de 18 años de los hogares, con su ficha y su hogar.
   Future<List<Map<String, dynamic>>> ninos() => db
@@ -158,17 +178,17 @@ class Repositorio {
 
   /// Guarda el hogar y sus integrantes en una sola transacción; la base de datos exige la autorización si hay menores.
   Future<String> guardarHogar(Map<String, dynamic> hogar, List<Map<String, dynamic>> integrantes) =>
-      _conPermiso(() async => await db.rpc('guardar_hogar', params: {'p_hogar': hogar, 'p_integrantes': integrantes}) as String);
+      _conPermiso((corte) async => await db.rpc('guardar_hogar', params: {'p_hogar': hogar, 'p_integrantes': integrantes}).abortSignal(corte) as String);
 
   /// Guarda el reporte con sus manzanas y casos en una sola transacción (función de la base de datos).
   /// Con [id] corrige la jornada; sin él, la crea.
   Future<String> guardarReporte(Map<String, dynamic> reporte, List<String> manzanas, List<Map<String, String>> casos, {String? id}) =>
-      _conPermiso(() async =>
-          await db.rpc('guardar_reporte', params: {'p_id': id, 'p_reporte': reporte, 'p_manzanas': manzanas, 'p_casos': casos}) as String);
+      _conPermiso((corte) async =>
+          await db.rpc('guardar_reporte', params: {'p_id': id, 'p_reporte': reporte, 'p_manzanas': manzanas, 'p_casos': casos}).abortSignal(corte) as String);
 
   /// Corrige la ficha de un amigo. RLS no da error si no deja cambiar la fila: devuelve cero filas.
-  Future<void> corregirPersona(String id, Map<String, dynamic> fila) => _conPermiso(() async {
-        final r = await db.from('personas').update(fila).eq('id', id).select('id');
+  Future<void> corregirPersona(String id, Map<String, dynamic> fila) => _conPermiso((corte) async {
+        final r = await db.from('personas').update(fila).eq('id', id).select('id').abortSignal(corte);
         if (r.isEmpty) throw const SinPermiso();
       });
 

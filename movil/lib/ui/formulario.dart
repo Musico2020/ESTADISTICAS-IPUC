@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../datos/reglas.dart';
+import '../datos/repositorio.dart';
 import 'campos.dart';
 import 'tema.dart';
 
@@ -160,6 +161,29 @@ class _FormularioUnicoState extends State<FormularioUnico> {
       ),
     );
   }
+}
+
+/// Dice que no se pudo guardar. Un registro nuevo sin respuesta pudo quedar guardado: va en un cuadro que hay que
+/// cerrar, y no en un aviso que pasa, para que se lea antes de repetirlo. Repetir una corrección no duplica nada.
+void avisarFalla(BuildContext context, Object falla, {required bool nuevo}) {
+  if (!nuevo || falla is! SinRespuesta) {
+    return avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
+  }
+  ScaffoldMessenger.of(context).clearSnackBars();
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (c) => AlertDialog(
+      content: const Text('No llegó respuesta y puede que sí se haya guardado. Mire en Registros antes de guardarlo otra vez.'),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+          onPressed: () => Navigator.of(c).pop(),
+          child: const Text('Entendido'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Parte opcional del formulario. [abierto] cuenta solo al aparecer; con [conError] se abre sola y queda abierta.

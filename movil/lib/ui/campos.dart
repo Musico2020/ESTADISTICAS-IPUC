@@ -79,6 +79,7 @@ class Etiqueta extends StatelessWidget {
 }
 
 /// Número entero con botones − y + grandes. El valor vive en un TextEditingController para poder escribirlo.
+/// Vacío muestra una raya, y − lo pone en cero.
 class Contador extends StatelessWidget {
   const Contador(this.etiqueta, this.control, {super.key, this.error, this.alCambiar});
   final String etiqueta;
@@ -115,7 +116,7 @@ class Contador extends StatelessWidget {
             listenable: control,
             builder: (context, _) => Row(children: [
               Expanded(child: Text(etiqueta, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
-              boton(Icons.remove, 'Restar uno', _n > 0 ? () => _poner(_n - 1) : null),
+              boton(Icons.remove, 'Restar uno', _n > 0 || control.text.trim().isEmpty ? () => _poner(_n - 1) : null),
               Semantics(
                 label: etiqueta,
                 child: SizedBox(
@@ -413,9 +414,10 @@ Future<(LatLng?, int?, String?)> ubicacionActual() async {
   }
 }
 
-void avisar(BuildContext context, String texto, {bool error = false}) => ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto), backgroundColor: error ? Colors.red.shade700 : null),
-    );
+/// Reemplaza los avisos que esperan turno: lo último que pasó se dice enseguida.
+void avisar(BuildContext context, String texto, {bool error = false}) => ScaffoldMessenger.of(context)
+  ..clearSnackBars()
+  ..showSnackBar(SnackBar(content: Text(texto), backgroundColor: error ? Colors.red.shade700 : null));
 
 /// Busca en el mapa la dirección escrita. Sola, 1,5 s después de dejar de escribir o al salir del campo,
 /// si todavía no hay punto marcado. El botón siempre busca y mueve el punto.
