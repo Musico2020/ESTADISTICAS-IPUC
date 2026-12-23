@@ -13,7 +13,7 @@ import { useGps } from "@/lib/gps";
 import type { DatosHogar, Integrante } from "@/lib/hogar/validar";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { cargaFallida, falloAlGuardar } from "@/lib/territorio";
+import { cargaFallida, conLimite, falloAlGuardar } from "@/lib/territorio";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
 import { fechaColombia, hoyColombia } from "@/lib/fecha";
@@ -113,7 +113,8 @@ export default function DetalleHogar() {
     setMensaje("");
     const enLinea = navigator.onLine;
     // zona_id lo asigna la base de datos a partir del hogar.
-    const { error, status } = await crearClienteNavegador().from("visitas").insert({ hogar_id: id, zona_id: h!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon });
+    const { error, status } = await conLimite((corte) => crearClienteNavegador().from("visitas")
+      .insert({ hogar_id: id, zona_id: h!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon }).abortSignal(corte));
     setRegistrando(false);
     if (error) { setMensaje(falloAlGuardar(status, { nuevo: true, enLinea }, "No se pudo registrar la visita. Intente de nuevo.")); return; }
     setMensaje("Visita registrada.");

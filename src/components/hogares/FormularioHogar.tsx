@@ -15,7 +15,7 @@ import { avisoCambioZona, zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
+import { conLimite, falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosHogar; cultoId?: string | null; alGuardar: (id: string) => void };
 type CampoHogar = Exclude<keyof DatosHogar, "integrantes">;
@@ -86,7 +86,7 @@ export default function FormularioHogar({ inicial, cultoId = null, alGuardar }: 
     if (Object.values(encontrados).some(Boolean)) { irAlError(); return; }
     setEnviando(true);
     const enLinea = navigator.onLine;
-    const { data, error, status } = await crearClienteNavegador().rpc("guardar_hogar", aParametrosHogar(d));
+    const { data, error, status } = await conLimite((corte) => crearClienteNavegador().rpc("guardar_hogar", aParametrosHogar(d)).abortSignal(corte));
     if (error || !data) {
       setEnviando(false);
       const sinPermiso = d.id ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar este hogar.";

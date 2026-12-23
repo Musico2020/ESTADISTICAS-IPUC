@@ -25,5 +25,20 @@ const SIN_RESPUESTA = "No llegó respuesta y puede que sí se haya guardado. Rev
 export const falloAlGuardar = (status: number, { nuevo, enLinea }: { nuevo: boolean; enLinea: boolean }, otro = FALLO_GUARDAR) =>
   (status === 0 && nuevo && enLinea ? SIN_RESPUESTA : otro);
 
+/**
+ * Espera un guardado 45 segundos como mucho: si la señal se va sin cerrar la conexión, el navegador puede esperar minutos
+ * con el formulario quieto. Después queda como cualquier respuesta que no llegó, con status 0.
+ * No basta con darle [corte] a la librería: antes de enviar renueva la sesión vencida, y esa espera no lo mira. Con [corte]
+ * el registro tampoco sale tarde. AbortSignal.timeout haría algo parecido, pero los iPhone viejos no lo tienen.
+ */
+export const conLimite = <R extends { status: number }>(guardar: (corte: AbortSignal) => PromiseLike<R>) => new Promise<R>((listo, mal) => {
+  const control = new AbortController();
+  setTimeout(() => {
+    control.abort();
+    listo({ data: null, error: { message: "Sin respuesta", code: "" }, status: 0 } as unknown as R);
+  }, 45_000);
+  guardar(control.signal).then(listo, mal);
+});
+
 /** Si falló la carga de una ficha o de una de sus partes. Un id mal copiado (22P02) no es un fallo: esa ficha no existe. */
 export const cargaFallida = (...respuestas: { error: { code: string } | null }[]) => respuestas.some((r) => r.error && r.error.code !== "22P02");

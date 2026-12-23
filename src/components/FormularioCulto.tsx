@@ -15,7 +15,7 @@ import { textoFecha } from "@/lib/fecha";
 import { avisoCambioZona, zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
+import { conLimite, falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosCulto; cultoId?: string; conNombre?: { hermanos: number; amigos: number }; alGuardar: (id: string) => void };
 const entero = (t: string) => (/^\d+$/.test(t) ? +t : 0);
@@ -88,7 +88,8 @@ export default function FormularioCulto({ inicial, cultoId, conNombre, alGuardar
     setEnviando(true);
     const enLinea = navigator.onLine;
     // Al corregir no se manda la lista (null): los nombres se quedan como están y la base suma los totales.
-    const r = await crearClienteNavegador().rpc("guardar_culto", { p_culto: aFilaCulto(d, cultoId), p_asistentes: cultoId ? null : [] });
+    const r = await conLimite((corte) => crearClienteNavegador()
+      .rpc("guardar_culto", { p_culto: aFilaCulto(d, cultoId), p_asistentes: cultoId ? null : [] }).abortSignal(corte));
     if (r.error || !r.data) {
       setEnviando(false);
       const sinPermiso = cultoId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar este culto.";

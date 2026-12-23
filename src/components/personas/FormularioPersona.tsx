@@ -10,7 +10,7 @@ import { avisoCambioZona, zonaDePunto } from "@/lib/mapa/zonaDePunto";
 import { aFilaPersona, ETIQUETA_ESTADO, personaVacia, validarPersona, type DatosPersona, type ErroresPersona, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
+import { conLimite, falloAlGuardar, FALLO_ZONAS, useTerritorio } from "@/lib/territorio";
 
 type Props = { inicial?: DatosPersona; personaId?: string; cultoId?: string | null; alGuardar: (id: string) => void };
 
@@ -52,9 +52,9 @@ export default function FormularioPersona({ inicial, personaId, cultoId = null, 
     const enLinea = navigator.onLine;
     const db = crearClienteNavegador();
     const fila = aFilaPersona(d);
-    const r = personaId
-      ? await db.from("personas").update(fila).eq("id", personaId).select("id").single()
-      : await db.from("personas").insert(fila).select("id").single();
+    const r = await conLimite((corte) => (personaId
+      ? db.from("personas").update(fila).eq("id", personaId).select("id").abortSignal(corte).single()
+      : db.from("personas").insert(fila).select("id").abortSignal(corte).single()));
     if (r.error || !r.data) {
       setEnviando(false);
       const sinPermiso = personaId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar esta ficha.";

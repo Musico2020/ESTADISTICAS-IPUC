@@ -10,7 +10,7 @@ import { hoyColombia, textoFecha } from "@/lib/fecha";
 import { construirCasos, reporteVacio, validarReporte, type DatosReporte, type Errores } from "@/lib/reporte/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { eligeZona, zonasPermitidas } from "@/lib/roles";
-import { falloAlGuardar, FALLO_ZONAS } from "@/lib/territorio";
+import { conLimite, falloAlGuardar, FALLO_ZONAS } from "@/lib/territorio";
 import { ETIQUETA_DIFICULTAD, type Dificultad, type Manzana, type Zona } from "@/lib/tipos";
 
 type Props = { inicial?: DatosReporte; reporteId?: string; alGuardar: (id: string) => void };
@@ -78,7 +78,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
     if (Object.keys(encontrados).length) { irAlError(); return; }
     setEnviando(true);
     const enLinea = navigator.onLine;
-    const { data, error, status } = await crearClienteNavegador().rpc("guardar_reporte", {
+    const { data, error, status } = await conLimite((corte) => crearClienteNavegador().rpc("guardar_reporte", {
       p_id: reporteId ?? null,
       p_reporte: {
         zona_id: d.zona_id,
@@ -100,7 +100,7 @@ export default function FormularioReporte({ inicial, reporteId, alGuardar }: Pro
       },
       p_manzanas: d.manzanas,
       p_casos: construirCasos(d),
-    });
+    }).abortSignal(corte));
     if (error) {
       setEnviando(false);
       const sinPermiso = reporteId ? "No tiene permiso para corregir este registro." : "No tiene permiso para guardar esta jornada.";

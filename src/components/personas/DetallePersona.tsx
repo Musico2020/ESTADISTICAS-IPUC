@@ -12,7 +12,7 @@ import { FalloCarga } from "@/components/ui/Datos";
 import { useGps } from "@/lib/gps";
 import { ETIQUETA_ESTADO, type DatosPersona, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { cargaFallida, falloAlGuardar } from "@/lib/territorio";
+import { cargaFallida, conLimite, falloAlGuardar } from "@/lib/territorio";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
 import { fechaColombia, hoyColombia } from "@/lib/fecha";
@@ -99,7 +99,8 @@ export default function DetallePersona() {
     setMensaje("");
     const enLinea = navigator.onLine;
     // zona_id lo asigna la base de datos a partir de la persona.
-    const { error, status } = await crearClienteNavegador().from("visitas").insert({ persona_id: id, zona_id: p!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon });
+    const { error, status } = await conLimite((corte) => crearClienteNavegador().from("visitas")
+      .insert({ persona_id: id, zona_id: p!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null, lat: nueva.lat, lon: nueva.lon }).abortSignal(corte));
     setRegistrando(false);
     if (error) { setMensaje(falloAlGuardar(status, { nuevo: true, enLinea }, "No se pudo registrar la visita. Intente de nuevo.")); return; }
     setMensaje("Visita registrada.");

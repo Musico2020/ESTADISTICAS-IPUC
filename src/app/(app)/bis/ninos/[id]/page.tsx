@@ -8,7 +8,7 @@ import { Etiquetas, FalloCarga } from "@/components/ui/Datos";
 import { ETIQUETA_ESTADO, type EstadoSeguimiento } from "@/lib/persona/validar";
 import { hayCambios } from "@/lib/salida";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
-import { cargaFallida, falloAlGuardar } from "@/lib/territorio";
+import { cargaFallida, conLimite, falloAlGuardar } from "@/lib/territorio";
 import { useTiempoReal } from "@/lib/tiempoReal";
 import type { Zona } from "@/lib/tipos";
 import { hoyColombia } from "@/lib/fecha";
@@ -106,7 +106,8 @@ export default function FichaNino() {
     setRegistrando(true);
     setMensaje("");
     const enLinea = navigator.onLine;
-    const { error, status } = await crearClienteNavegador().from("visitas").insert({ persona_id: id, zona_id: n!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null });
+    const { error, status } = await conLimite((corte) => crearClienteNavegador().from("visitas")
+      .insert({ persona_id: id, zona_id: n!.zona_id, fecha: nueva.fecha, notas: nueva.notas.trim() || null }).abortSignal(corte));
     setRegistrando(false);
     if (error) { setMensaje(falloAlGuardar(status, { nuevo: true, enLinea }, "No se pudo registrar la visita.")); return; }
     setMensaje("Visita registrada.");
