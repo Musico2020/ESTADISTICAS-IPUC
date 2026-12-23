@@ -214,6 +214,9 @@ class Casilla extends StatelessWidget {
           onChanged: (v) => alCambiar(v ?? false),
           title: Text(texto, style: const TextStyle(fontWeight: FontWeight.w600)),
           controlAffinity: ListTileControlAffinity.leading,
+          // Poco margen: con letra grande un texto largo quedaba en una columna angosta.
+          contentPadding: const EdgeInsets.only(left: 4, right: 8),
+          horizontalTitleGap: 4,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),

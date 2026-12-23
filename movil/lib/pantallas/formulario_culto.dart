@@ -280,7 +280,7 @@ class _FormularioCultoState extends State<FormularioCulto> {
         Navigator.of(context).pop(true);
       }
     } on SinPermiso {
-      if (mounted) avisar(context, 'No tiene permiso para corregir este registro.', error: true);
+      if (mounted) avisar(context, _corrigiendo ? 'No tiene permiso para corregir este registro.' : 'No tiene permiso para guardar este culto.', error: true);
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revise el internet; lo escrito no se ha perdido.', error: true);
     }

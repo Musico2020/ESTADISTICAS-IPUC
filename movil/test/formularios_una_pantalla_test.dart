@@ -198,6 +198,24 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// Cada cambio, solo, sobre el formulario recién abierto: al cerrar tiene que preguntar.
+  Future<void> preguntaCadaCambio(WidgetTester t, Widget Function(Sesion) formulario, Map<String, Future<void> Function()> cambios) async {
+    for (final MapEntry(key: nombre, value: cambiar) in cambios.entries) {
+      await abrir(t, formulario);
+      await cambiar();
+      await t.pumpAndSettle();
+      await cerrar(t);
+      expect(find.text('¿Salir sin guardar?'), findsOneWidget, reason: 'cambiar solo «$nombre»');
+      await tocar(t, 'Salir');
+    }
+  }
+
+  Future<void> cambiarZona(WidgetTester t) async {
+    await tocar(t, 'Cambiar');
+    t.widget<SelectorZona>(find.byType(SelectorZona)).alCambiar('z2');
+    await t.pumpAndSettle();
+  }
+
   group('hogar', () {
     Future<void> minimo(WidgetTester t, {String edad = '30'}) async {
       await escribir(t, 'Familia', 'Familia Pérez');
@@ -358,6 +376,92 @@ void main() {
       expect(find.text('¿Salir sin guardar?'), findsOneWidget);
     });
 
+    testWidgets('cada dato que se puede cambiar, solo, hace que salir pregunte', (t) async {
+      final r = _hogar(personas: [
+        {'id': 'p1', 'nombre': 'Leo Ruiz', 'edad': 8, 'parentesco': 'Hijo', 'estado_seguimiento': 'nuevo', 'telefono': '3001112233', 'pide_oracion': true,
+          'peticion': 'Salud', 'colegio': 'Central', 'grado': '2°', 'salud': 'Asma', 'talla': '8'},
+      ], extra: {
+        'telefono': '3009998877', 'atendio': 'Ana', 'calamidad': 'Creciente', 'pide_oracion': true, 'peticion': 'Vivienda', 'autorizacion_menores': true, 'notas': 'Volver',
+      });
+      Future<void> gpsEn(LatLng p, int precision) async {
+        await tocar(t, 'Usar mi ubicación (opcional)');
+        gps!.complete((p, precision, null));
+      }
+
+      await preguntaCadaCambio(t, (s) => hogar(s, r), {
+        'zona': () => cambiarZona(t),
+        for (final etiqueta in ['Familia', 'Dirección', 'Teléfono del hogar', 'Quién recibió la visita', 'Calamidad o necesidad', 'Petición del hogar', 'Notas',
+          'Nombre completo', 'Teléfono', 'Petición de oración', 'Colegio', 'Grado', 'Talla de ropa', 'Salud o cuidados'])
+          etiqueta: () => escribir(t, etiqueta, '7'),
+        'edad': () => escribir(t, 'Edad', '7'),
+        'pide oración del hogar': () => siNo(t, '¿El hogar pide oración?', 0, false),
+        'autorización': () => casilla(t, 'autorizó', false),
+        'seguimiento del hogar': () => elegir(t, 'Seguimiento del hogar', 'congregado'),
+        'latitud': () => tocarMapa(t, const LatLng(10.006, -73.995)),
+        'longitud': () => tocarMapa(t, const LatLng(10.005, -73.994)),
+        'precisión': () => gpsEn(const LatLng(10.005, -73.995), 9),
+        'parentesco': () => elegir(t, 'Parentesco', 'Nieto'),
+        'enfermo': () => siNo(t, '¿Está enfermo?'),
+        'pide oración': () => siNo(t, '¿Pide oración?', 0, false),
+        'se entregó': () => siNo(t, '¿Se entregó a Cristo?'),
+        'seguimiento': () => elegir(t, 'Seguimiento', 'congregado'),
+        'escuela dominical': () => siNo(t, '¿Va a la escuela dominical?'),
+        'otro integrante': () => tocar(t, 'Agregar integrante'),
+      });
+    });
+
+    testWidgets('al pasar de menor a mayor de edad la ficha del niño va vacía y no se pide autorización', (t) async {
+      await abrir(t, hogar);
+      await minimo(t, edad: '9');
+      await tocar(t, 'Más datos');
+      await escribir(t, 'Colegio', 'Central');
+      await escribir(t, 'Grado', '3°');
+      await escribir(t, 'Talla de ropa', '10');
+      await escribir(t, 'Salud o cuidados', 'Asma');
+      await siNo(t, '¿Va a la escuela dominical?');
+      expect(find.text('Autorización para los menores'), findsOneWidget);
+      await escribir(t, 'Edad', '30');
+      await t.pumpAndSettle();
+      expect(find.text('Autorización para los menores'), findsNothing);
+      expect(campo('Colegio'), findsNothing);
+      await tocar(t, 'Guardar hogar');
+      expect(repo.integrantes, [unico]);
+      expect(repo.fila, hogarMinimo);
+    });
+
+    testWidgets('volver «pide oración» a No quita el error y el plegado se puede cerrar', (t) async {
+      await abrir(t, hogar);
+      await minimo(t);
+      await tocar(t, 'Más datos');
+      await siNo(t, '¿Pide oración?');
+      await tocar(t, 'Necesidad y seguimiento');
+      await siNo(t, '¿El hogar pide oración?');
+      await tocar(t, 'Guardar hogar');
+      expect(find.textContaining('Escriba la petición'), findsNWidgets(2));
+      await siNo(t, '¿Pide oración?', 0, false);
+      await siNo(t, '¿El hogar pide oración?', 0, false);
+      expect(find.textContaining('Escriba la petición'), findsNothing);
+      await tocar(t, 'Más datos');
+      await tocar(t, 'Necesidad y seguimiento');
+      await escribir(t, 'Familia', 'Otra');
+      await t.pumpAndSettle();
+      expect(campo('Teléfono'), findsNothing);
+      expect(campo('Calamidad o necesidad'), findsNothing);
+    });
+
+    testWidgets('los controles de un integrante quitado o dejado atrás se desechan', (t) async {
+      await abrir(t, hogar);
+      await minimo(t);
+      await tocar(t, 'Agregar integrante');
+      final quitado = t.widget<TextField>(campo('Nombre completo').at(1)).controller!;
+      await tocar(t, find.byTooltip('Quitar integrante 2'));
+      expect(() => quitado.addListener(() {}), throwsFlutterError);
+      final dejado = t.widget<TextField>(campo('Nombre completo')).controller!;
+      await tocar(t, 'Guardar y registrar otro');
+      expect(() => dejado.addListener(() {}), throwsFlutterError);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('lo que llega tarde del GPS o de la dirección no pisa el mapa, la zona ni el formulario nuevo', (t) async {
       await abrir(t, hogar);
       await tocar(t, 'Usar mi ubicación (opcional)');
@@ -496,6 +600,39 @@ void main() {
       expect(find.text('¿Salir sin guardar?'), findsOneWidget);
     });
 
+    testWidgets('cada dato que se puede cambiar, solo, hace que salir pregunte', (t) async {
+      final r = _persona({
+        'edad': 30, 'telefono': '3001112233', 'direccion': 'Calle 1 # 2-3', 'lat': 10.005, 'lon': -73.995, 'familia': 'Los Gil', 'calamidad': 'Empleo',
+        'pide_oracion': true, 'peticion': 'Trabajo', 'notas': 'Llamar',
+      });
+      await preguntaCadaCambio(t, (s) => amigo(s, r), {
+        'zona': () => cambiarZona(t),
+        for (final etiqueta in ['Nombre completo', 'Teléfono (opcional)', 'Dirección', 'Familia', 'Necesidad', 'Petición de oración', 'Notas'])
+          etiqueta: () => escribir(t, etiqueta, '7'),
+        'edad': () => escribir(t, 'Edad (opcional)', '7'),
+        'latitud': () => tocarMapa(t, const LatLng(10.006, -73.995)),
+        'longitud': () => tocarMapa(t, const LatLng(10.005, -73.994)),
+        'enfermo': () => siNo(t, '¿Está enfermo?'),
+        'pide oración': () => siNo(t, '¿Pide oración?', 0, false),
+        'se entregó': () => siNo(t, '¿Se entregó a Cristo?'),
+        'estado': () => elegir(t, 'Estado del seguimiento', 'congregado'),
+      });
+    });
+
+    testWidgets('volver «pide oración» a No quita el error y el plegado se puede cerrar', (t) async {
+      await abrir(t, amigo);
+      await escribir(t, 'Nombre completo', 'Luis Gil');
+      await tocar(t, 'Necesidades y oración');
+      await siNo(t, '¿Pide oración?');
+      await tocar(t, 'Guardar amigo');
+      expect(find.text('Escriba la petición de oración'), findsOneWidget);
+      await siNo(t, '¿Pide oración?', 0, false);
+      await tocar(t, 'Necesidades y oración');
+      await escribir(t, 'Nombre completo', 'Luis');
+      await t.pumpAndSettle();
+      expect(campo('Necesidad'), findsNothing);
+    });
+
     testWidgets('el GPS tardío no pisa el mapa ni el formulario nuevo', (t) async {
       await abrir(t, amigo);
       await tocar(t, 'Dirección y familia');
@@ -596,6 +733,67 @@ void main() {
       expect(resultado, true);
     });
 
+    testWidgets('en la cuenta compartida responsable y coordinador empiezan vacíos, también al registrar otra', (t) async {
+      await abrir(t, jornada, rol: Rol.usuario);
+      Future<void> vacios() async {
+        expect(texto(t, 'Nombre del responsable'), isEmpty);
+        expect(texto(t, 'Nombre del coordinador de zona'), isEmpty);
+      }
+
+      await vacios();
+      await minimo(t);
+      await escribir(t, 'Nombre del responsable', 'Ana');
+      await escribir(t, 'Nombre del coordinador de zona', 'Luis');
+      await tocar(t, 'Guardar y registrar otro');
+      expect(repo.fila!['responsable_nombre'], 'Ana');
+      await vacios();
+    });
+
+    testWidgets('con otro rol responsable y coordinador traen su nombre, también al registrar otra', (t) async {
+      await abrir(t, jornada, rol: Rol.liderZona);
+      for (var vuelta = 0; vuelta < 2; vuelta++) {
+        expect(campo('Nombre del responsable'), findsNothing);
+        await minimo(t);
+        await tocar(t, 'Guardar y registrar otro');
+        expect(repo.fila!['responsable_nombre'], 'Prueba');
+        expect(repo.fila!['coordinador_nombre'], 'Prueba');
+        await esperarAviso(t);
+      }
+    });
+
+    testWidgets('cada dato que se puede cambiar, solo, hace que salir pregunte', (t) async {
+      final r = _reporte({
+        'direccion': 'Calle 16', 'nombres_visita': 'Marta', 'sugerencias': 'Volver', 'evangelismo_ninos': true, 'ninos_alcanzados': 6,
+        'dificultad': 'otra', 'dificultad_otra': 'Perros', 'casos_especiales': [{'tipo': 'sordo', 'descripcion': 'Señas'}],
+      });
+      Future<void> abrirResponsables() => tocar(t, 'Responsable y coordinador');
+      await preguntaCadaCambio(t, (s) => jornada(s, r), {
+        'fecha': () async {
+          await tocar(t, 'Cambiar');
+          t.widget<SelectorFecha>(find.byType(SelectorFecha)).alCambiar('2026-12-15');
+        },
+        for (final etiqueta in ['Nombre del responsable', 'Nombre del coordinador de zona'])
+          etiqueta: () async {
+            await abrirResponsables();
+            await escribir(t, etiqueta, '7');
+          },
+        for (final etiqueta in ['Dirección o referencia', 'Nombres de quienes aceptaron visita', 'Resultado espiritual', 'Describa brevemente el caso',
+          'Describa la dificultad', 'Sugerencias'])
+          etiqueta: () => escribir(t, etiqueta, '7'),
+        for (final etiqueta in ['Hogares visitados', 'Personas contactadas', 'Aceptaron otra visita', 'Niños alcanzados (aproximado)'])
+          etiqueta: () => contar(t, etiqueta, '7'),
+        'manzanas': () => tocarMapa(t, _enM2),
+        'enferma': () => casilla(t, 'enferma'),
+        'sorda': () => casilla(t, 'sorda', false),
+        'consejería': () => casilla(t, 'Consejería'),
+        'evangelismo a niños': () => casilla(t, 'evangelismo a niños', false),
+        'receptividad': () => tocar(t, find.widgetWithText(OutlinedButton, '2')),
+        'dificultad': () => elegir(t, 'Dificultades', 'clima'),
+      });
+      // La zona solo se puede cambiar en una jornada nueva.
+      await preguntaCadaCambio(t, jornada, {'zona': () => cambiarZona(t)});
+    });
+
     testWidgets('con evangelismo a niños marcado y sin número no se guarda «0 niños»', (t) async {
       await abrir(t, jornada);
       await minimo(t);
@@ -686,6 +884,13 @@ void main() {
       await tocar(t, 'Guardar jornada');
       expect(find.text('No tiene permiso para guardar esta jornada.'), findsOneWidget);
     });
+  });
+
+  testWidgets('a 360 px con la letra a 1,3 la autorización no queda en una columna angosta', (t) async {
+    await abrir(t, hogar, letra: 1.3);
+    await t.enterText(campo('Edad'), '8');
+    await t.pumpAndSettle();
+    expect(t.getSize(find.textContaining('autorizó que la iglesia')).width, greaterThan(235));
   });
 
   testWidgets('los tres caben a 360 px con la letra a 1,3', (t) async {

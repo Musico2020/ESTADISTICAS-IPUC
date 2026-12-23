@@ -115,6 +115,16 @@ class _FormularioHogarState extends State<FormularioHogar> {
     ]);
   }
 
+  /// Desecha los controles de quienes salen del formulario, cuando sus campos ya no están.
+  void _desechar(List<Map<String, TextEditingController>> textos) {
+    final viejos = [for (final t in textos) ...t.values];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final c in viejos) {
+        c.dispose();
+      }
+    });
+  }
+
   /// Deja el formulario listo para otro hogar de la misma zona.
   void _limpiar() {
     _vigencia.value++;
@@ -122,6 +132,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
     for (final c in _c.values) {
       c.clear();
     }
+    _desechar(_textos);
     setState(() {
       _integrantes..clear()..add(Integrante());
       _textos..clear()..add(_controles());
@@ -167,7 +178,7 @@ class _FormularioHogarState extends State<FormularioHogar> {
     if (i < 0) return;
     setState(() {
       _integrantes.removeAt(i);
-      _textos.removeAt(i);
+      _desechar([_textos.removeAt(i)]);
       // Los errores de integrantes se numeran por posición: se recalculan al guardar.
       _errores.removeWhere((k, _) => k.startsWith('i'));
     });
@@ -282,7 +293,10 @@ class _FormularioHogarState extends State<FormularioHogar> {
             hijos: [
               Campo('Teléfono', t['telefono']!, teclado: TextInputType.phone, error: err('telefono'), alCambiar: () => limpiar('telefono')),
               SiNo('¿Está enfermo?', i.enfermo, (v) => setState(() => i.enfermo = v)),
-              SiNo('¿Pide oración?', i.pideOracion, (v) => setState(() => i.pideOracion = v)),
+              SiNo('¿Pide oración?', i.pideOracion, (v) => setState(() {
+                    i.pideOracion = v;
+                    if (!v) _errores.remove('i$n.peticion');
+                  })),
               if (i.pideOracion) Campo('Petición de oración', t['peticion']!, error: err('peticion'), alCambiar: () => limpiar('peticion')),
               SiNo('¿Se entregó a Cristo?', i.entregoVida, (v) => setState(() => i.entregoVida = v)),
               Desplegable('Seguimiento', i.estado, estadosSeguimiento, (v) => setState(() => i.estado = v ?? 'nuevo')),
@@ -367,7 +381,10 @@ class _FormularioHogarState extends State<FormularioHogar> {
           conError: _errores.containsKey('peticion'),
           hijos: [
             campo('calamidad', 'Calamidad o necesidad', lineas: 3, ayuda: 'Ej: perdieron la casa en la creciente'),
-            SiNo('¿El hogar pide oración?', _oracion, (v) => setState(() => _oracion = v)),
+            SiNo('¿El hogar pide oración?', _oracion, (v) => setState(() {
+                  _oracion = v;
+                  if (!v) _errores.remove('peticion');
+                })),
             if (_oracion) campo('peticion', 'Petición del hogar', lineas: 2),
             Desplegable('Seguimiento del hogar', _estado, estadosSeguimiento, (v) => setState(() => _estado = v ?? 'nuevo')),
             campo('notas', 'Notas', lineas: 2),

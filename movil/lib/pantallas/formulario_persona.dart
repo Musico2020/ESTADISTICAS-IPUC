@@ -214,7 +214,10 @@ class _FormularioPersonaState extends State<FormularioPersona> {
           hijos: [
             campo('calamidad', 'Necesidad', lineas: 2),
             SiNo('¿Está enfermo?', _enfermo, (v) => setState(() => _enfermo = v)),
-            SiNo('¿Pide oración?', _oracion, (v) => setState(() => _oracion = v)),
+            SiNo('¿Pide oración?', _oracion, (v) => setState(() {
+              _oracion = v;
+              if (!v) _errores.remove('peticion');
+            })),
             if (_oracion) campo('peticion', 'Petición de oración', lineas: 2),
           ],
         ),

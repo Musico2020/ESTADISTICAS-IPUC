@@ -22,6 +22,7 @@ class _Repo extends Repositorio {
   int busquedas = 0;
   /// Con valor, el guardado queda en espera hasta completarlo.
   Completer<void>? guardando;
+  Object? falla;
   Map<String, dynamic>? culto;
   List<Map<String, dynamic>>? asistentes;
 
@@ -38,6 +39,7 @@ class _Repo extends Repositorio {
   }
   @override
   Future<String> guardarCulto(Map<String, dynamic> c, List<Map<String, dynamic>> a) async {
+    if (falla != null) throw falla!;
     culto = c;
     asistentes = a;
     await guardando?.future;
@@ -631,4 +633,23 @@ void main() {
     expect(find.text(pregunta), findsNothing);
   });
 
+
+  testWidgets('sin permiso, solo habla de corregir al corregir', (t) async {
+    repo.falla = const SinPermiso();
+    await abrir(t);
+    await tocar(t, 'Calle 18B # 19-30');
+    await tocar(t, 'Guardar culto');
+    await t.pumpAndSettle();
+    expect(find.text('No tiene permiso para guardar este culto.'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cerrar'));
+    await t.pumpAndSettle();
+    await tocar(t, 'Salir');
+    await t.pumpAndSettle();
+    await abrir(t, registro: {..._registro, 'culto_asistentes': const []});
+    await tocar(t, 'Guardar corrección');
+    await t.pumpAndSettle();
+    expect(find.text('No tiene permiso para corregir este registro.'), findsOneWidget);
+  });
 }

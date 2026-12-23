@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../datos/modelos.dart';
 import '../datos/reglas.dart';
 import '../datos/repositorio.dart';
 import '../ui/campos.dart';
@@ -37,7 +38,8 @@ class _FormularioReporteState extends State<FormularioReporte> {
 
   /// Cómo empieza cada campo en una jornada nueva. «ninos» empieza vacío: marcar el evangelismo sin contar no guarda un 0.
   String _inicial(String k) => switch (k) {
-        'responsable' || 'coordinador' => widget.sesion.perfil.nombre,
+        // La cuenta compartida no es de una persona: como en la web, escribe quién fue.
+        'responsable' || 'coordinador' => widget.sesion.perfil.rol == Rol.usuario ? '' : widget.sesion.perfil.nombre,
         'hogares' || 'personas' || 'aceptan' => '0',
         _ => '',
       };
