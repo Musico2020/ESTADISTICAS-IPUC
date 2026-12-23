@@ -19,7 +19,7 @@ export default function Ingreso() {
     setError("");
     const { error: fallo } = await crearClienteNavegador().auth.signInWithPassword({ email: aCorreo(usuario), password });
     if (fallo) {
-      setError("Usuario o contraseña incorrectos");
+      setError(fallo.name === "AuthRetryableFetchError" ? "No se pudo entrar. Revise su conexión e intente de nuevo." : "Usuario o contraseña incorrectos");
       setEnviando(false);
       return;
     }

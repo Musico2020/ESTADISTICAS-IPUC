@@ -595,7 +595,7 @@ td.numero { font-weight: 700; }
 }
 .ingreso-tarjeta { position: relative; background: var(--superficie); border-radius: 18px; padding: 30px; box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.6); margin-right: clamp(0px, 5vw, 80px); }
 .ingreso-tarjeta img { background: #fff; border-radius: 10px; height: 82px; width: auto; }
-.ingreso-tarjeta h1 { display: block; font-size: 1.5rem; margin: 14px 0 20px; }
+.ingreso-tarjeta h1 { display: block; font-size: 1.5rem; margin: 14px 0 20px; text-wrap: balance; }
 .ingreso-tarjeta .campo > label { font-weight: 700; font-size: 0.84rem; color: var(--texto-secundario); }
 .ingreso-clave { position: relative; }
 .ingreso-clave input { padding-right: 92px; }

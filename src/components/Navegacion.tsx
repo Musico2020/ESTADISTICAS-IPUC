@@ -119,7 +119,9 @@ export default function Navegacion({ perfil }: { perfil: Perfil }) {
 
       {hoja && (
         <div className="hoja-fondo" onClick={() => setHoja("")}>
-          <div className="hoja" role="dialog" aria-label={hoja === "mas" ? "Más opciones" : "Registrar"} onClick={(e) => e.stopPropagation()}>
+          {/* Un enlace sí la cierra, aunque lleve a la página en la que ya se está. Si se responde «Cancelar» al salir, el clic no llega aquí. */}
+          <div className="hoja" role="dialog" aria-label={hoja === "mas" ? "Más opciones" : "Registrar"}
+            onClick={(e) => { if (!(e.target as Element).closest("a")) e.stopPropagation(); }}>
             <div className="hoja-cabecera">
               <b>{hoja === "mas" ? "Todas las opciones" : "¿Qué va a registrar?"}</b>
               <button type="button" className="boton fantasma icono-solo" onClick={() => setHoja("")} aria-label="Cerrar"><X size={18} /></button>

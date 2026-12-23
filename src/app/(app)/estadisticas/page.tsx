@@ -50,12 +50,16 @@ export default function PaginaEstadisticas() {
   }, []);
 
   useEffect(() => {
+    // Si cambian la zona o el período, la respuesta anterior ya no corresponde.
+    let vigente = true;
     void crearClienteNavegador()
       .rpc("estadisticas", { p_desde: periodo.desde, p_hasta: periodo.hasta, p_zona: zona || null })
       .then(({ data, error: fallo }) => {
+        if (!vigente) return;
         setError(!!fallo);
         setE(data as Estadisticas | null);
       });
+    return () => { vigente = false; };
   }, [periodo, zona]);
 
   return (
@@ -316,8 +320,10 @@ function ResumenDeActividad({ periodo, zona }: { periodo: Periodo; zona: string 
   const [r, setR] = useState<ResumenActividad | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
+    let vigente = true;
     void crearClienteNavegador().rpc("resumen_actividad", { p_desde: periodo.desde, p_hasta: periodo.hasta, p_zona: zona || null })
-      .then(({ data, error: fallo }) => { setError(!!fallo); setR(data as ResumenActividad | null); });
+      .then(({ data, error: fallo }) => { if (!vigente) return; setError(!!fallo); setR(data as ResumenActividad | null); });
+    return () => { vigente = false; };
   }, [periodo, zona]);
   if (error) return <p className="aviso" role="alert"><AlertTriangle size={18} /><span>No se pudo cargar el resumen de cultos, BIS y amigos.</span></p>;
   if (!r) return null;
