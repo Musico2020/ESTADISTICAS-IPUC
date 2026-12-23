@@ -39,8 +39,12 @@ class _PantallaInicioState extends State<PantallaInicio> {
   Future<void> _ir(Widget pantalla) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => pantalla));
     // Al volver de registrar algo, el resumen se actualiza.
-    if (mounted) setState(() => _resumen = _Resumen.cargar(widget.sesion));
+    if (mounted) _recargar();
   }
+
+  void _recargar() => setState(() {
+        _resumen = _Resumen.cargar(widget.sesion);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
     return Scaffold(
       body: Stack(children: [
         RefreshIndicator(
-          onRefresh: () async => setState(() => _resumen = _Resumen.cargar(s)),
+          // La rueda sale debajo de la barra de estado y no detrás.
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          onRefresh: () async => _recargar(),
           child: ListView(padding: EdgeInsets.zero, children: [
             Stack(clipBehavior: Clip.none, children: [
               // Con esta opacidad el texto blanco se lee (4.5:1) aun sobre una casa encendida.

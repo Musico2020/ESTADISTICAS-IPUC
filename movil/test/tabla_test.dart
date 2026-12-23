@@ -8,6 +8,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Como Android 14: las letras pequeñas crecen y las medidas grandes casi no.
+class _NoLineal extends TextScaler {
+  const _NoLineal();
+  @override
+  double scale(double fontSize) => fontSize <= 30 ? fontSize * 1.3 : fontSize;
+  @override
+  double get textScaleFactor => 1.3;
+}
+
 void main() {
   final columnas = [
     Columna('Nombre', ancho: 3, lineas: (f) => [f['nombre'] as String, 'zona'], orden: (f) => f['nombre'] as String),
@@ -53,13 +62,13 @@ void main() {
     expect(find.text('No hay amigos.'), findsOneWidget);
   });
 
-  Future<void> angosto(WidgetTester t, List<Columna> columnas, List<Fila> filas) async {
+  Future<void> angosto(WidgetTester t, List<Columna> columnas, List<Fila> filas, {TextScaler letra = const TextScaler.linear(1.3)}) async {
     t.view.physicalSize = const Size(360, 700);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
       theme: temaIpuc(),
-      builder: (c, h) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)), child: h!),
+      builder: (c, h) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: letra), child: h!),
       home: Scaffold(
         body: TablaRegistros(columnas: columnas, filas: filas, totales: const [('2', 'amigos')], vacio: '', alTocar: (_) {}, alRecargar: () async {}),
       ),
@@ -99,36 +108,83 @@ void main() {
     }
   });
 
-  testWidgets('con la letra real, en 360 px y letra grande, nada queda en letra diminuta ni con palabras partidas', (t) async {
+  Future<void> letraReal(WidgetTester t) async {
     final letra = FontLoader('HankenGrotesk')..addFont(Future.value(ByteData.sublistView(File('assets/letras/HankenGrotesk.ttf').readAsBytesSync())));
     await t.runAsync(letra.load);
-    // Cuánto se achicó un texto: 1 es su tamaño normal.
-    double escala(String texto) => t.getRect(find.text(texto)).width / t.getSize(find.text(texto)).width;
+  }
 
-    await angosto(t, configDe(SeccionRegistro.cultos).columnas, [
-      {'id': '1', 'fecha': '2026-12-18', 'dia_semana': 5, 'direccion': 'Calle 1', 'dueno_casa': 'Ana', 'hermanos': 1, 'amigos': 0, 'ninos': 0,
-        'ofrenda': 123456000, 'editable': true, 'zonas': {'nombre': 'Zona 1'}},
-    ]);
-    expect(escala('18/12/26'), greaterThan(0.99));
-    // Un monto de cientos de millones se achica, sin bajar de unos 11 puntos en pantalla.
-    expect(escala(r'$ 123.456.000'), greaterThan(0.65));
+  // Cuánto se achicó un texto: 1 es su tamaño normal.
+  double escala(WidgetTester t, String texto) => t.getRect(find.text(texto).first).width / t.getSize(find.text(texto).first).width;
 
-    await angosto(t, configDe(SeccionRegistro.bis).columnas, [
-      {'id': '1', 'creado_en': '2026-12-19T15:00:00+00:00', 'familia': 'Ruiz', 'direccion': 'Calle 1', 'estado_seguimiento': 'en_seguimiento',
-        'editable': true, 'zonas': {'nombre': 'Zona 1'}, 'personas': []},
-    ]);
-    expect(escala('19/12/26'), greaterThan(0.99));
-    expect(escala('Fecha'), greaterThan(0.95));
-    // Las palabras quedan enteras, una por renglón.
-    expect(escala('En\nseguimiento'), greaterThan(0.75));
+  Fila culto(int ofrenda) => {'id': '1', 'fecha': '2026-12-18', 'dia_semana': 5, 'direccion': 'Calle 1', 'dueno_casa': 'Ana', 'hermanos': 110, 'amigos': 12, 'ninos': 30,
+        'ofrenda': ofrenda, 'editable': true, 'zonas': {'nombre': 'Zona 1'}};
+  final registros = <SeccionRegistro, Fila>{
+    SeccionRegistro.cultos: culto(123456000),
+    SeccionRegistro.bis: {'id': '1', 'creado_en': '2026-12-19T15:00:00+00:00', 'familia': 'Ruiz', 'direccion': 'Calle 1', 'estado_seguimiento': 'en_seguimiento',
+      'editable': true, 'zonas': {'nombre': 'Zona 1'}, 'personas': []},
+    SeccionRegistro.amigos: {'id': '1', 'creado_en': '2026-12-19T15:00:00+00:00', 'nombre': 'Ana', 'edad': 104, 'entrego_vida': true, 'pide_oracion': true, 'enfermo': true,
+      'editable': true, 'zonas': {'nombre': 'Zona 1'}},
+    SeccionRegistro.evangelismo: {'id': '1', 'fecha_jornada': '2026-12-12', 'responsable_nombre': 'Ana', 'hogares_visitados': 1250, 'personas_contactadas': 3480,
+      'editable': true, 'zonas': {'nombre': 'Zona 1'}},
+  };
 
-    await angosto(t, configDe(SeccionRegistro.evangelismo).columnas, [
-      {'id': '1', 'fecha_jornada': '2026-12-12', 'responsable_nombre': 'Ana', 'hogares_visitados': 6, 'personas_contactadas': 10, 'editable': true, 'zonas': {'nombre': 'Zona 1'}},
-    ]);
-    // Al ordenar por una columna angosta, la flecha baja de renglón en vez de achicar el título.
-    await t.tap(find.text('Personas'));
-    await t.pump();
-    expect(escala('Personas'), greaterThan(0.75));
-    expect(escala('Responsable /\nzona'), greaterThan(0.75));
+  testWidgets('con la letra real, en 360 px, con letra grande nada se ve más pequeño que con la normal', (t) async {
+    await letraReal(t);
+    final fallos = <String>[];
+    for (final MapEntry(key: seccion, value: fila) in registros.entries) {
+      final c = configDe(seccion).columnas;
+      // Las columnas angostas, con su título; cada una se mide ordenada y sin ordenar.
+      final titulos = [for (final x in c.skip(2)) x.titulo, c.first.titulo];
+      final montos = [if (seccion == SeccionRegistro.cultos) r'$ 123.456.000'];
+      Future<Map<String, double>> puntos(double letra) async {
+        await t.pumpWidget(const SizedBox());
+        await angosto(t, c, [fila], letra: TextScaler.linear(letra));
+        final m = <String, double>{for (final x in montos) x: 13.5 * letra * escala(t, x)};
+        for (final x in titulos) {
+          m[x] = 13 * letra * escala(t, x);
+          await t.tap(find.text(x));
+          await t.pump();
+          m['$x (ordenada)'] = 13 * letra * escala(t, x);
+        }
+        return m;
+      }
+
+      final normal = await puntos(1), grande = await puntos(1.3);
+      for (final k in grande.keys) {
+        final piso = montos.contains(k) ? 12.0 : 11.0;
+        if (grande[k]! < piso || grande[k]! < normal[k]! - 0.05) {
+          fallos.add('${seccion.name} $k: ${grande[k]!.toStringAsFixed(1)} (normal ${normal[k]!.toStringAsFixed(1)})');
+        }
+      }
+    }
+    expect(fallos, isEmpty);
+  });
+
+  testWidgets('la fecha se ve entera y las palabras no se parten', (t) async {
+    await letraReal(t);
+    await angosto(t, configDe(SeccionRegistro.cultos).columnas, [culto(20000)]);
+    expect(escala(t, '18/12/26'), greaterThan(0.99));
+    await angosto(t, configDe(SeccionRegistro.bis).columnas, [registros[SeccionRegistro.bis]!]);
+    expect(escala(t, '19/12/26'), greaterThan(0.99));
+    expect(escala(t, 'En\nseguimiento'), greaterThan(0.75));
+    await angosto(t, configDe(SeccionRegistro.evangelismo).columnas, [registros[SeccionRegistro.evangelismo]!]);
+    expect(escala(t, 'Responsable /\nzona'), greaterThan(0.75));
+  });
+
+  testWidgets('con la letra no lineal de Android la fecha tampoco se achica', (t) async {
+    await letraReal(t);
+    await angosto(t, configDe(SeccionRegistro.cultos).columnas, [culto(20000)], letra: const _NoLineal());
+    expect(escala(t, '18/12/26'), greaterThan(0.99));
+    expect(escala(t, 'Fecha'), greaterThan(0.95));
+  });
+
+  testWidgets('la situación del amigo se ve con íconos que el lector de pantalla nombra', (t) async {
+    final semantica = t.ensureSemantics();
+    await angosto(t, configDe(SeccionRegistro.amigos).columnas, [registros[SeccionRegistro.amigos]!]);
+    for (final (icono, nombre) in [(Icons.favorite, 'Se entregó a Cristo'), (Icons.volunteer_activism, 'Pide oración'), (Icons.healing, 'Enfermo')]) {
+      expect(t.widget<Icon>(find.byIcon(icono)).semanticLabel, nombre);
+    }
+    expect(find.bySemanticsLabel(RegExp('Se entregó a Cristo')), findsOneWidget);
+    semantica.dispose();
   });
 }

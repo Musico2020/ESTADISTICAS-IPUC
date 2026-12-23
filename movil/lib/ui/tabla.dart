@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos/registros.dart';
+import 'tema.dart';
 
 /// Tabla de registros: encabezado fijo que ordena, fila TOTAL y ✎ en lo que se puede corregir.
 /// La segunda línea de cada celda va pequeña, para caber en 360 px sin desplazarse de lado.
@@ -50,7 +51,7 @@ class _TablaRegistrosState extends State<TablaRegistros> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(children: [
             for (var i = 0; i < widget.columnas.length; i++)
-              _columnaDe(widget.columnas[i], Padding(padding: const EdgeInsets.only(right: 6), child: _encabezado(i, esquema))),
+              _columnaDe(widget.columnas[i], Padding(padding: const EdgeInsets.only(right: 4), child: _encabezado(i, esquema))),
             const SizedBox(width: 22),
           ]),
         ),
@@ -97,8 +98,11 @@ class _TablaRegistrosState extends State<TablaRegistros> {
 
   bool _angosta(Columna c) => c.fecha || c.numero || c.ancho < 5;
 
-  Widget _columnaDe(Columna c, Widget hijo) =>
-      c.fecha ? SizedBox(width: MediaQuery.textScalerOf(context).scale(64), child: hijo) : Expanded(flex: c.ancho, child: hijo);
+  Widget _columnaDe(Columna c, Widget hijo) {
+    if (!c.fecha) return Expanded(flex: c.ancho, child: hijo);
+    // El factor se toma de una letra real: con la letra grande de Android los números grandes casi no crecen.
+    return SizedBox(width: MediaQuery.textScalerOf(context).scale(13.5) / 13.5 * 64, child: hijo);
+  }
 
   // El lector de pantalla oye el título, que es un botón y, en la columna que ordena, el sentido.
   Widget _encabezado(int i, ColorScheme esquema) {
@@ -144,7 +148,7 @@ class _TablaRegistrosState extends State<TablaRegistros> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(children: [
             for (final c in widget.columnas)
-              _columnaDe(c, Padding(padding: const EdgeInsets.only(right: 6), child: _celda(c, c.lineas(f)))),
+              _columnaDe(c, Padding(padding: const EdgeInsets.only(right: 4), child: _celda(c, c.lineas(f)))),
             SizedBox(
               width: 22,
               child: f['editable'] == true ? Icon(Icons.edit, size: 15, color: Theme.of(context).colorScheme.primary, semanticLabel: 'Se puede corregir') : null,
@@ -159,6 +163,14 @@ class _TablaRegistrosState extends State<TablaRegistros> {
     Widget texto(String t, TextStyle estilo) => _angosta(c)
         ? _entero(c.numero, Text(c.numero ? t : _porPalabras(t), style: estilo))
         : Text(t, maxLines: 2, overflow: TextOverflow.ellipsis, style: estilo);
+    final situaciones = [for (final s in lineas.first.split(' ')) if (_situaciones[s] != null) _situaciones[s]!];
+    // La situación del amigo se ve con íconos: hay celulares sin letra para esos símbolos.
+    if (situaciones.isNotEmpty) {
+      final primario = Theme.of(context).colorScheme.primary;
+      return Wrap(spacing: 3, children: [
+        for (final (icono, nombre, color) in situaciones) Icon(icono, size: 17, color: color ?? primario, semanticLabel: nombre),
+      ]);
+    }
     return Column(
       crossAxisAlignment: c.numero ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
@@ -168,6 +180,13 @@ class _TablaRegistrosState extends State<TablaRegistros> {
     );
   }
 }
+
+// Los símbolos de [situacion], cada uno con su ícono, su nombre y su color (null: el principal).
+const _situaciones = <String, (IconData, String, Color?)>{
+  '✝': (Icons.favorite, 'Se entregó a Cristo', Colores.amigos),
+  '🙏': (Icons.volunteer_activism, 'Pide oración', null),
+  '✚': (Icons.healing, 'Enfermo', Colores.casos),
+};
 
 // «En seguimiento» va en dos renglones: antes de la última palabra. Los textos cortos y los íconos quedan igual.
 String _porPalabras(String t) => t.length > 9 && t.contains(RegExp('[a-z]')) ? t.replaceFirst(RegExp(r' (?=[^ ]*$)'), '\n') : t;

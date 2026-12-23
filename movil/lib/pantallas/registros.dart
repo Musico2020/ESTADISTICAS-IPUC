@@ -17,6 +17,8 @@ class PantallaRegistros extends StatefulWidget {
   State<PantallaRegistros> createState() => _PantallaRegistrosState();
 }
 
+const sinCoincidencias = 'Ningún registro coincide con la búsqueda.';
+
 const _periodos = {Periodo.mes: 'Este mes', Periodo.anio: 'Este año', Periodo.todo: 'Todo', Periodo.rango: 'Rango...'};
 
 class _PantallaRegistrosState extends State<PantallaRegistros> {
@@ -184,7 +186,8 @@ class _PantallaRegistrosState extends State<PantallaRegistros> {
                       columnas: c.columnas,
                       filas: filas,
                       totales: c.totales(filas),
-                      vacio: c.vacio,
+                      // Con búsqueda o zona elegida, que no salga nada no quiere decir que el período esté vacío.
+                      vacio: _buscar.text.trim().isNotEmpty || _zona != null ? sinCoincidencias : c.vacio,
                       alTocar: _abrir,
                       alRecargar: _cargar,
                     ),

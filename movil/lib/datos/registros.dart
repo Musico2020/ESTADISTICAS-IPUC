@@ -102,7 +102,8 @@ int _cuantos(List<Fila> filas, String campo) => filas.where((f) => f[campo] == t
 String situacion(Fila f) =>
     [if (f['entrego_vida'] == true) '✝', if (f['pide_oracion'] == true) '🙏', if (f['enfermo'] == true) '✚'].join(' ');
 
-Columna _registrado() => Columna('Fecha', fecha: true,
+// «Registro»: es la fecha en que se registró, no la de un hecho.
+Columna _registrado() => Columna('Registro', fecha: true,
     lineas: (f) => [fechaCorta(fechaColombia(f['creado_en'] as String))], orden: (f) => f['creado_en'] as String);
 
 final _cultos = ConfigSeccion(
@@ -121,7 +122,7 @@ final _cultos = ConfigSeccion(
       return normalizar(dueno.isEmpty ? f['direccion'] as String : dueno);
     }),
     Columna('Asist.', ancho: 2, numero: true, lineas: (f) => ['${_asistencia(f)}'], orden: _asistencia),
-    Columna('Ofrenda', ancho: 4, numero: true, lineas: (f) => [formatoPesos(aEntero(f['ofrenda']))], orden: (f) => aEntero(f['ofrenda'])),
+    Columna('Ofrenda', ancho: 5, numero: true, lineas: (f) => [formatoPesos(aEntero(f['ofrenda']))], orden: (f) => aEntero(f['ofrenda'])),
   ],
   textoBusqueda: (f) => [f['direccion'], f['dueno_casa'], for (final a in _lista(f['culto_asistentes'])) a['nombre']].whereType<String>().join(' '),
   totales: (filas) => [

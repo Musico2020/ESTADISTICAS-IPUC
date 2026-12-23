@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos/reglas.dart';
 import '../ui/tema.dart';
+import 'registros.dart' show sinCoincidencias;
 import 'sesion.dart';
 
 /// BIS niños: los menores de 18 años de los hogares visitados, con su ficha.
@@ -16,7 +17,11 @@ class _PantallaNinosState extends State<PantallaNinos> {
   late Future<List<Map<String, dynamic>>> _ninos = widget.sesion.repo.ninos();
   String _busqueda = '';
 
-  Future<void> _recargar() async => setState(() => _ninos = widget.sesion.repo.ninos());
+  Future<void> _recargar() async {
+    setState(() {
+      _ninos = widget.sesion.repo.ninos();
+    });
+  }
 
   void _verFicha(Map<String, dynamic> n) {
     final hogar = n['hogares'] as Map<String, dynamic>?;
@@ -73,9 +78,15 @@ class _PantallaNinosState extends State<PantallaNinos> {
           future: _ninos,
           builder: (context, r) {
             if (r.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-            if (r.hasError) return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No se pudieron cargar los niños. Revise el internet.'))]);
+            if (r.hasError) {
+              return ListView(padding: const EdgeInsets.all(24), children: [
+                const Text('No se pudieron cargar los niños. Revise el internet.', textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton.icon(onPressed: _recargar, icon: const Icon(Icons.refresh), label: const Text('Reintentar')),
+              ]);
+            }
             final todos = r.data!;
-            final lista = todos.where((n) => (n['nombre'] as String).toLowerCase().contains(_busqueda.toLowerCase())).toList();
+            final lista = todos.where((n) => normalizar(n['nombre'] as String).contains(normalizar(_busqueda.trim()))).toList();
             return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
               TextField(
                 decoration: const InputDecoration(labelText: 'Buscar por nombre', prefixIcon: Icon(Icons.search)),
@@ -91,9 +102,9 @@ class _PantallaNinosState extends State<PantallaNinos> {
               ]),
               const SizedBox(height: 12),
               if (lista.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('Todavía no hay niños. Aparecen al registrarlos como integrantes de un hogar BIS.', textAlign: TextAlign.center),
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(todos.isEmpty ? 'Todavía no hay niños. Aparecen al registrarlos como integrantes de un hogar BIS.' : sinCoincidencias, textAlign: TextAlign.center),
                 ),
               for (final n in lista)
                 Card(
@@ -109,8 +120,9 @@ class _PantallaNinosState extends State<PantallaNinos> {
                       if (n['colegio'] != null) '${n['colegio']}${n['grado'] != null ? ' · ${n['grado']}' : ''}',
                     ].join(' · ')),
                     trailing: Wrap(spacing: 4, children: [
-                      if (n['enfermo'] == true || n['salud'] != null) const Icon(Icons.healing, color: Colores.casos, size: 20),
-                      if (n['escuela_dominical'] == true) const Icon(Icons.church, color: Colores.cultos, size: 20),
+                      if (n['enfermo'] == true || n['salud'] != null)
+                        Icon(Icons.healing, color: Colores.casos, size: 20, semanticLabel: n['enfermo'] == true ? 'Enfermo' : 'Salud o cuidados'),
+                      if (n['escuela_dominical'] == true) const Icon(Icons.church, color: Colores.cultos, size: 20, semanticLabel: 'Escuela dominical'),
                       const Icon(Icons.chevron_right),
                     ]),
                   ),

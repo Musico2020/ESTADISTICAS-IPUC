@@ -42,6 +42,8 @@ void main() {
       final c = configDe(SeccionRegistro.bis);
       expect(c.totales(h), [('2', 'hogares'), ('4', 'integrantes'), ('2', 'niños'), ('1', 'piden oración')]);
       expect(c.columnas[0].lineas(h[0]), ['18/12/26']);
+      // Es la fecha en que se registró; en cultos y jornadas la columna es la fecha del hecho.
+      expect([for (final s in SeccionRegistro.values) configDe(s).columnas.first.titulo], ['Fecha', 'Registro', 'Registro', 'Fecha']);
       expect(c.columnas[2].lineas(h[0]), ['3 (1)']);
       expect(c.columnas[3].lineas(h[1]), ['Ya se congrega']);
     });
